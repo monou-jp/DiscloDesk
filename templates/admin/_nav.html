@@ -1,0 +1,5 @@
+<nav class="jump noprint" style="position:static">
+  {% for href, label in [('/admin/settings','初期設定'),('/admin/users','ユーザー'),('/admin/masters/request_types','請求種別'),('/admin/masters/requester_categories','請求者区分'),('/admin/masters/identity_doc_types','確認書類'),('/admin/masters/decision_types','決定区分'),('/admin/masters/reason_types','不開示等の理由'),('/admin/masters/record_types','記録の種類'),('/admin/masters/departments','診療科'),('/admin/masters/delivery_methods','交付方法'),('/admin/deadlines','期限ルール'),('/admin/holidays','休診日'),('/admin/fees','料金表'),('/admin/routes','承認フロー'),('/admin/templates','帳票様式'),('/admin/import-cases','台帳CSV取込'),('/admin/audit','監査ログ'),('/admin/backup','バックアップ')] %}
+  <a href="{{ href }}" style="{{ 'background:var(--brand);color:#fff' if path == href or (href != '/admin/settings' and path.startswith(href)) }}">{{ label }}</a>
+  {% endfor %}
+</nav>

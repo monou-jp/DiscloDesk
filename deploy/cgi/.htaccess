@@ -1,0 +1,37 @@
+# -----------------------------------------------------------------------------
+# DiscloDesk 公開デモ用 .htaccess（Apache + CGI / mod_rewrite）
+# アプリのルート（manage.py と同じ場所）に index.cgi と一緒にコピーして使う。
+# 詳しくは docs/deploy.md を参照。
+# -----------------------------------------------------------------------------
+
+# CGIスクリプトの実行を許可
+Options +ExecCGI -Indexes
+AddHandler cgi-script .cgi
+
+DirectoryIndex index.cgi
+
+# 機密ファイルへの直接アクセスを遮断
+<FilesMatch "(^\.|\.sqlite3.*|\.py|\.pyc|\.sh|\.md|\.toml|\.txt|\.csv|\.zip|\.ini|\.cfg|Dockerfile|LICENSE)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # データ・ソース・隠しディレクトリ（.git 等）への直接アクセスを遮断
+    RewriteRule ^(data|templates|disclodesk|sample_data|deploy|docs|tests|\.[^/]*)(/|$) - [F,L]
+
+    # 実在するファイルやディレクトリ（static/ 等）はそのまま配信
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # それ以外のすべてのリクエストを index.cgi へ渡す
+    RewriteRule ^(.*)$ index.cgi/$1 [L,QSA]
+</IfModule>

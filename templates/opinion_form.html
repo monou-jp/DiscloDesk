@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}意見照会への回答{% endblock %}
+{% block body %}
+<h1>開示に関する意見照会：{{ c.receipt_no }}</h1>
+{% if user.id != op.doctor_id %}<div class="note warn">{{ op.doctor.name }} 医師の回答を<b>代行入力</b>します（紙で受け取った回答の転記）。代行入力であることが記録されます。</div>{% endif %}
+<div class="grid g2">
+<div class="card">
+  <h2>請求の内容</h2>
+  <table class="kv">
+    <tr><th>種別</th><td>{{ c.request_type.name }}</td></tr>
+    <tr><th>患者</th><td>{{ c.patient_name }}（{{ c.patient_id }}）{{ c.patient_birth or '' }}{% if c.patient_deceased %} 死亡{% endif %}</td></tr>
+    <tr><th>請求者</th><td>{{ c.requester_category.name }}　{{ c.requester_org }} {{ c.requester_name }}（{{ c.requester_relation }}）</td></tr>
+    <tr><th>期間</th><td>{{ c.scope_from or '' }} 〜 {{ c.scope_to or '' }}</td></tr>
+    <tr><th>診療科</th><td>{% for d in (c.scope_departments or '').split(',') if d %}{{ dept_names.get(d, d) }} {% endfor %}</td></tr>
+    <tr><th>記録の種類</th><td>{% for r in (c.scope_records or '').split(',') if r %}{{ rec_names.get(r, r) }} {% endfor %}</td></tr>
+    {% if c.scope_note %}<tr><th>補足</th><td>{{ c.scope_note }}</td></tr>{% endif %}
+    {% if c.purpose %}<tr><th>目的</th><td>{{ c.purpose }}</td></tr>{% endif %}
+    <tr><th>照会事項</th><td>{{ op.question }}</td></tr>
+    <tr><th>回答期限</th><td>{{ op.reply_due or '-' }}</td></tr>
+  </table>
+</div>
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>ご意見</h2>
+  {% for k, v in OPINION.items() %}<div><label class="inline"><input type="radio" name="opinion" value="{{ k }}" required {{ 'checked' if op.opinion == k }}> {{ v }}</label></div>{% endfor %}
+  <div class="field" style="margin-top:.6rem"><label>開示を控えるべき箇所（該当する場合）</label><textarea name="excluded_parts" rows="2">{{ op.excluded_parts }}</textarea></div>
+  <div class="field"><label>理由・コメント</label><textarea name="comment" rows="4">{{ op.comment }}</textarea>
+    <div class="hint">開示の可否は最終的に院内の審査で決定されます。開示を控えるべきと考える場合は、その具体的な理由を記載してください。</div></div>
+  <button class="btn">回答を登録</button>
+</form>
+</div>
+{% endblock %}

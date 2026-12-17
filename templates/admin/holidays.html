@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}休診日{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>休診日（営業日計算用）</h1><div class="actions"><a class="btn sub" href="?csv=1">CSV出力</a></div></div>
+<div class="note warn">初期登録の祝日は<b>サンプル</b>です。内閣府が公表する「国民の祝日」と院内の休診日を確認のうえ登録してください。土日は自動で休日扱いです。</div>
+<div class="grid g2">
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="add">
+  <h2>追加</h2>
+  <div class="row"><div class="field"><label>日付</label><input type="date" name="day" required></div>
+  <div class="field"><label>名称</label><input type="text" name="name"></div></div>
+  <button class="btn">追加</button>
+</form>
+<form method="post" enctype="multipart/form-data" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="csv">
+  <h2>CSV取込</h2><p class="small muted">見出し：日付, 名称</p>
+  <div class="field"><input type="file" name="file" accept=".csv" required></div>
+  <label class="inline"><input type="checkbox" name="dry_run" value="1" checked> 確認のみ</label>
+  <div style="margin-top:.5rem"><button class="btn sub">取込</button></div>
+</form>
+</div>
+<div class="card"><div class="tablewrap"><table class="list">
+{% for h in rows %}<tr><td>{{ h.day }}（{{ '月火水木金土日'[h.day.weekday()] }}）</td><td>{{ h.name }}</td>
+  <td><form method="post"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="day" value="{{ h.day }}"><button class="btn sub sm">削除</button></form></td></tr>
+{% endfor %}</table></div></div>
+{% endblock %}

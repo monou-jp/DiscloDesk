@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}監査ログ{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>監査ログ <span class="muted small">{{ total }}件</span></h1>
+  <div class="actions"><a class="btn sub" href="?verify=1&{{ qs_nopage }}">改ざんチェック（ハッシュチェーン検証）</a><a class="btn sub" href="?csv=1&{{ qs_nopage }}">CSV出力</a></div></div>
+{% if verify %}
+  {% if verify[0] %}<div class="flash ok">{{ verify[1] }}件を検証しました。ログは改ざんされていません。</div>
+  {% else %}<div class="flash error">ID {{ verify[2] }} 付近でハッシュの不整合があります。ログが改ざん・削除された可能性があります。</div>{% endif %}
+{% endif %}
+<div class="note small">誰が・いつ・何を見た／変えたかを記録します。案件詳細・一覧・ファイルのダウンロード・帳票出力・CSV出力は閲覧として記録されます。各行は直前の行のハッシュを含むため、途中の改変・削除を検出できます。</div>
+<form class="card filters" method="get">
+  <div class="field"><label>利用者</label><input type="text" name="user" value="{{ query.user }}"></div>
+  <div class="field"><label>操作</label><select name="action"><option value="">すべて</option>{% for a in actions %}<option {{ 'selected' if query.action == a }}>{{ a }}</option>{% endfor %}</select></div>
+  <div class="field"><label>対象</label><input type="text" name="target" value="{{ query.target }}" placeholder="case / attachment など"></div>
+  <div class="field"><label>受付番号</label><input type="text" name="receipt" value="{{ query.receipt }}"></div>
+  <div class="field"><label>から</label><input type="date" name="from" value="{{ query.get('from', '') }}"></div>
+  <div class="field"><label>まで</label><input type="date" name="to" value="{{ query.to }}"></div>
+  <div class="field"><button class="btn">検索</button></div>
+</form>
+<div class="card"><div class="tablewrap"><table class="list stack small">
+  <thead><tr><th>日時</th><th>利用者</th><th>IP</th><th>操作</th><th>対象</th><th>詳細</th></tr></thead>
+  {% for r in rows %}
+  <tr><td data-l="日時" class="nowrap">{{ r.at|dt('%Y-%m-%d %H:%M:%S') }}</td><td data-l="利用者">{{ r.user_name or '-' }}</td><td data-l="IP">{{ r.ip }}</td>
+    <td data-l="操作"><span class="badge {{ 'b-info' if r.action == 'view' else ('b-warn' if r.action in ('download','export','print') else ('b-bad' if r.action in ('dispose','delete','login_failed','login_locked') else '')) }}">{{ r.action }}</span></td>
+    <td data-l="対象">{% if r.target == 'case' and r.target_id %}<a href="/cases/{{ r.target_id }}">case#{{ r.target_id }}</a>{% else %}{{ r.target }} {{ r.target_id }}{% endif %}</td>
+    <td data-l="詳細" style="max-width:32rem;word-break:break-all">{{ r.detail[:300] }}</td></tr>
+  {% endfor %}
+</table></div>
+<div class="btns" style="margin-top:.6rem">{% if page > 1 %}<a class="btn sub sm" href="?{{ qs_nopage }}page={{ page - 1 }}">前へ</a>{% endif %}{% if page * 100 < total %}<a class="btn sub sm" href="?{{ qs_nopage }}page={{ page + 1 }}">次へ</a>{% endif %}</div>
+</div>
+{% endblock %}

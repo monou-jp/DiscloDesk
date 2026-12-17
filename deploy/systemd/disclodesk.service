@@ -1,0 +1,29 @@
+# DiscloDesk systemd ユニットの例
+#   sudo cp deploy/systemd/disclodesk.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now disclodesk
+[Unit]
+Description=DiscloDesk (medical record disclosure desk)
+After=network.target
+
+[Service]
+Type=simple
+User=disclodesk
+Group=disclodesk
+WorkingDirectory=/opt/disclodesk
+Environment=DD_DATA_DIR=/var/lib/disclodesk
+Environment=DD_HOST=0.0.0.0
+Environment=DD_PORT=8080
+# HTTPS のリバースプロキシ配下に置く場合
+# Environment=DD_COOKIE_SECURE=1
+# Environment=DD_TRUST_PROXY=1
+# Environment=DD_HOST=127.0.0.1
+ExecStart=/opt/disclodesk/.venv/bin/python manage.py run
+Restart=always
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/disclodesk
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="/static/css/app.css?v={{ config.VERSION }}"></head>
+<body>
+<div class="printbar">
+  <button class="btn" data-print>印刷／PDF保存</button>
+  <a class="btn sub" href="/cases/{{ c.id }}">案件に戻る</a>
+  <span class="small muted">様式「{{ tpl.name }}」第{{ tpl.version }}版（{{ tpl.valid_from }}〜）。PDFにするには印刷先で「PDFに保存」を選択。余白なし・A4推奨。</span>
+</div>
+{% if demo %}<div class="demo-banner">デモデータ（架空）</div>{% endif %}
+<div class="paper">{{ body }}</div>
+<script src="/static/js/app.js?v={{ config.VERSION }}"></script>
+</body></html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}ハッシュ照合{% endblock %}
+{% block body %}
+<h1>交付資料のハッシュ照合</h1>
+<div class="note">請求者や照会元から「受け取った資料が当院の交付したものか」「交付後に書き換えられていないか」を確認したいときに使います。ファイルを選ぶと SHA-256 を計算し、当院が登録・交付したファイルと照合します。<br>ファイルはサーバに保存されません（ハッシュ計算のみ）。</div>
+<form method="post" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="row">
+    <div class="field"><label>照合するファイル</label><input type="file" name="file"></div>
+    <div class="field"><label>または SHA-256 を直接入力</label><input type="text" name="sha256" placeholder="64桁の16進数"></div>
+  </div>
+  <button class="btn">照合</button>
+</form>
+{% if result %}
+<div class="card">
+  <h2>結果</h2>
+  <p>{{ result.name }}</p>
+  <div class="hash">SHA-256 {{ result.digest }}</div>
+  {% if result.deliveries or result.atts %}
+    <div class="flash ok" style="margin-top:.6rem">当院が登録・交付したファイルと<b>一致しました</b>。改ざんされていません。</div>
+    {% for it in result.deliveries %}<p>交付記録：<a href="/cases/{{ it.delivery.case.id }}#deliver">{{ it.delivery.case.receipt_no }}</a> {{ it.file_name }}　交付日時 {{ it.delivery.delivered_at|dt }}　受取人 {{ it.delivery.recipient_name }}</p>{% endfor %}
+    {% for a in result.atts %}<p>登録資料：<a href="/cases/{{ a.case_id }}#files">{{ a.case.receipt_no if a.case else '' }}</a> {{ a.original_name }}（{{ a.kind_label }}）</p>{% endfor %}
+  {% else %}
+    <div class="flash error" style="margin-top:.6rem">一致するファイルはありません。当院が交付したファイルではないか、交付後に内容が変更されています。</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

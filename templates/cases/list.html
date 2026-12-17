@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}案件一覧{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>案件一覧 <span class="muted small">{{ total }}件</span></h1>
+  <div class="actions">
+    {% if user.can('case.create') %}<a class="btn" href="/cases/new">＋ 新規受付</a>{% endif %}
+    {% if user.can('csv.export') %}
+    <a class="btn sub" href="/cases/export.csv?{{ qs_nopage }}">CSV（UTF-8）</a>
+    <a class="btn sub" href="/cases/export.csv?enc=sjis&{{ qs_nopage }}">CSV（Excel用 Shift_JIS）</a>
+    {% endif %}
+  </div>
+</div>
+<form class="card filters" method="get">
+  <div class="field grow"><label>検索</label><input type="search" name="q" value="{{ query.q }}" placeholder="受付番号・患者名・カナ・患者ID・請求者"></div>
+  <div class="field"><label>状態</label><select name="status">
+    <option value="">すべて</option>
+    <option value="open" {{ 'selected' if query.status == 'open' }}>対応中（未完了）</option>
+    {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if query.status == k }}>{{ v }}</option>{% endfor %}
+  </select></div>
+  <div class="field"><label>区分</label><select name="category">
+    <option value="">すべて</option>
+    {% for k, v in CATEGORY.items() %}<option value="{{ k }}" {{ 'selected' if query.category == k }}>{{ v }}</option>{% endfor %}
+  </select></div>
+  <div class="field"><label>種別</label><select name="type">
+    <option value="">すべて</option>
+    {% for t in types %}<option value="{{ t.id }}" {{ 'selected' if query.type == t.id|string }}>{{ t.name }}</option>{% endfor %}
+  </select></div>
+  <div class="field"><label>期限</label><select name="due">
+    <option value="">-</option><option value="over" {{ 'selected' if query.due == 'over' }}>超過</option><option value="warn" {{ 'selected' if query.due == 'warn' }}>間近</option>
+  </select></div>
+  <div class="field"><label>受付日（から）</label><input type="date" name="from" value="{{ query.get('from', '') }}"></div>
+  <div class="field"><label>（まで）</label><input type="date" name="to" value="{{ query.to }}"></div>
+  <div class="field"><button class="btn">絞り込み</button> <a class="btn sub" href="/cases">クリア</a></div>
+</form>
+<div class="card">
+{{ m.case_rows(rows) }}
+{% if total > per %}
+<div class="btns" style="margin-top:.8rem">
+  {% for p in range(1, (total + per - 1) // per + 1) %}
+    <a class="btn sm {{ '' if p == page else 'sub' }}" href="?{{ qs_nopage }}page={{ p }}">{{ p }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

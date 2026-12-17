@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}取込フォルダ{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>取込フォルダ（電子カルテの開示用PDF）</h1>
+<div class="actions"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn" name="action" value="scan">受付番号で自動ひもづけ</button></form></div></div>
+<div class="note">フォルダ：<code>{{ dir }}</code>{% if not dir_exists %} <span class="badge b-bad">フォルダがありません</span>{% endif %}<br>
+電子カルテの出力ツールで、ファイル名に<b>受付番号</b>を含めて出力してください（例：<code>2026-0012_開示資料.pdf</code>）。区切り文字の違い（- と _）は吸収します。<br>
+取込時に SHA-256 を記録し、元ファイルは設定に応じて <code>_imported</code> へ移動・削除・保持します。定期実行は <code>python manage.py scan-import</code> を使えます。</div>
+<div class="card">
+  <h2>フォルダ内のファイル <span class="badge">{{ items|length }}</span></h2>
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>ファイル名</th><th>サイズ</th><th>更新日時</th><th>判定された案件</th><th>手動ひもづけ</th></tr></thead>
+    {% for it in items %}
+    <tr><td data-l="ファイル"><b>{{ it.name }}</b></td><td data-l="サイズ">{{ it.size|filesize }}</td><td data-l="更新">{{ it.mtime|dt }}</td>
+      <td data-l="判定">{% if it.case %}<a href="/cases/{{ it.case.id }}">{{ it.case.receipt_no }}</a> {{ it.case.patient_name|mask }}{% else %}<span class="badge b-warn">未判定</span>{% endif %}</td>
+      <td data-l="手動"><form method="post" class="btns"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="assign"><input type="hidden" name="name" value="{{ it.name }}">
+        <input type="text" name="receipt_no" value="{{ it.case.receipt_no if it.case else '' }}" placeholder="受付番号" style="width:9rem">
+        <select name="kind" style="width:auto"><option value="source">開示資料（原本）</option><option value="delivered">交付資料</option><option value="internal">院内資料</option></select>
+        <button class="btn sm">取込</button></form></td></tr>
+    {% else %}<tr><td colspan="5" class="muted center">ファイルはありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h2>最近の取込</h2>
+  <div class="tablewrap"><table class="list">
+    {% for a in recent %}<tr><td>{{ a.uploaded_at|dt }}</td><td><a href="/cases/{{ a.case_id }}#files">{{ a.case.receipt_no if a.case else '' }}</a></td><td>{{ a.original_name }}</td><td class="hash">{{ a.sha256[:20] }}…</td></tr>
+    {% else %}<tr><td class="muted">ありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

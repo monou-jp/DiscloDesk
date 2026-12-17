@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}初回セットアップ{% endblock %}
+{% block body %}
+<div style="max-width:720px;margin:1rem auto">
+<h1>初回セットアップ</h1>
+<p class="muted">最初の管理者アカウントと医療機関情報を登録します。請求種別・料金表・帳票様式などの初期マスタ（サンプル値）も同時に投入されます。</p>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<form method="post" class="card">
+  <fieldset><legend>医療機関</legend>
+    <div class="row">
+      {% for k in ['hospital_name','hospital_zip','hospital_address','hospital_phone','hospital_director','window_dept'] %}
+      <div class="field"><label>{{ s[k].label }}</label><input type="text" name="{{ k }}" value="{{ s[k].value }}"></div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset><legend>管理者アカウント</legend>
+    <div class="row">
+      <div class="field"><label>ログインID</label><input type="text" name="login_id" required autocapitalize="off"></div>
+      <div class="field"><label>氏名</label><input type="text" name="name" required></div>
+      <div class="field"><label>部署</label><input type="text" name="dept"></div>
+      <div class="field"><label>役職</label><input type="text" name="title"></div>
+      <div class="field"><label>パスワード</label><input type="password" name="password" required>
+        <div class="hint">{{ s.pw_min_length.value }}文字以上、英大小・数字・記号のうち2種類以上</div></div>
+      <div class="field"><label>パスワード（確認）</label><input type="password" name="password2" required></div>
+    </div>
+  </fieldset>
+  <button class="btn">セットアップを実行</button>
+</form>
+</div>
+{% endblock %}

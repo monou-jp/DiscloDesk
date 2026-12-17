@@ -1,0 +1,11 @@
+﻿コード,名称,カテゴリ,根拠,患者同意要,手数料対象,承認フロー,説明,並び順,有効
+DISC,診療情報の開示請求,disclosure,個人情報保護法・厚労省指針（サンプル）,0,1,standard,,10,1
+DISC_BEREAVED,遺族からの診療情報提供請求,disclosure,厚労省「診療情報の提供等に関する指針」（サンプル）,0,1,standard,,20,1
+CORR,訂正・追加・削除の請求,correction,個人情報保護法（サンプル）,0,0,standard,,30,1
+STOP,利用停止・消去・第三者提供停止の請求,correction,個人情報保護法（サンプル）,0,0,standard,,40,1
+EXT_BAR,弁護士会照会,external,弁護士法第23条の2（サンプル）,0,1,external,,50,1
+EXT_POLICE,捜査関係事項照会,external,刑事訴訟法第197条第2項（サンプル）,0,0,external,,60,1
+EXT_COURT,裁判所の文書送付嘱託,external,民事訴訟法第226条（サンプル）,0,1,external,,70,1
+EXT_PRESERVE,証拠保全,external,民事訴訟法第234条（サンプル）,0,0,simple,,80,1
+EXT_INS,保険会社等からの照会（同意書付き）,external,本人同意に基づく提供,1,1,external,,90,1
+EXT_GOV,行政機関からの照会,external,各法令による（サンプル）,0,0,external,,100,1

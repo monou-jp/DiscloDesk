@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ '新規受付' if is_new else '案件編集 ' ~ c.receipt_no }}{% endblock %}
+{% set deps = (c.scope_departments or '').split(',') %}
+{% set recs = (c.scope_records or '').split(',') %}
+{% block body %}
+<div class="pagehead">
+  <h1>{{ '新規受付' if is_new else '案件情報の編集：' ~ c.receipt_no }}</h1>
+  {% if not is_new %}<div class="actions"><a class="btn sub" href="/cases/{{ c.id }}">詳細へ戻る</a></div>{% endif %}
+</div>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<form method="post" id="caseform" data-rcdocs='{{ rc_docs }}' data-rtinfo='{{ rt_info }}' data-docnames='{{ docnames_json }}'>
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+
+<fieldset><legend>受付</legend>
+  <div class="row">
+    <div class="field"><label>請求・照会の種別 *</label>
+      <select name="request_type" required>
+        {% for k, v in CATEGORY.items() %}<optgroup label="{{ v }}">
+          {% for t in request_types if t.category == k %}<option value="{{ t.id }}" {{ 'selected' if c.request_type_id == t.id }}>{{ t.name }}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+      <div class="hint" id="rtbasis"></div>
+    </div>
+    <div class="field"><label>受付日 *</label><input type="date" name="received_at" value="{{ c.received_at }}" required>
+      <div class="hint">院内期限は受付日と期限ルールから自動計算されます</div></div>
+    <div class="field"><label>受付方法</label><select name="received_via">
+      {% for v in ['窓口','郵送','FAX','電話（書面後送）','その他'] %}<option {{ 'selected' if c.received_via == v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>担当者</label><select name="assigned_to"><option value="">-</option>
+      {% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if c.assigned_to_id == u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
+  </div>
+</fieldset>
+
+<fieldset><legend>患者</legend>
+  <div class="row">
+    <div class="field"><label>患者ID</label><input type="text" name="patient_id" value="{{ c.patient_id }}" inputmode="numeric"></div>
+    <div class="field"><label>氏名</label><input type="text" name="patient_name" value="{{ c.patient_name }}"></div>
+    <div class="field"><label>フリガナ</label><input type="text" name="patient_kana" value="{{ c.patient_kana }}"></div>
+    <div class="field"><label>生年月日</label><input type="date" name="patient_birth" value="{{ c.patient_birth or '' }}"></div>
+  </div>
+  <label class="inline"><input type="checkbox" name="patient_deceased" value="1" {{ 'checked' if c.patient_deceased }}> 患者は死亡している（遺族からの請求など）</label>
+</fieldset>
+
+<fieldset><legend>請求者</legend>
+  <div class="row">
+    <div class="field"><label>請求者区分 *</label><select name="requester_category" required>
+      {% for r in requester_categories %}<option value="{{ r.id }}" {{ 'selected' if c.requester_category_id == r.id }}>{{ r.name }}</option>{% endfor %}</select>
+      <div class="hint">必要な確認書類：<b id="reqdocs"></b></div></div>
+    <div class="field"><label>患者との関係</label><input type="text" name="requester_relation" value="{{ c.requester_relation }}" placeholder="本人／長男／母（親権者）など"></div>
+    <div class="field"><label>機関名（照会元など）</label><input type="text" name="requester_org" value="{{ c.requester_org }}"></div>
+    <div class="field"><label>氏名（担当者名）</label><input type="text" name="requester_name" value="{{ c.requester_name }}"></div>
+    <div class="field"><label>フリガナ</label><input type="text" name="requester_kana" value="{{ c.requester_kana }}"></div>
+    <div class="field"><label>郵便番号</label><input type="text" name="requester_zip" value="{{ c.requester_zip }}"></div>
+  </div>
+  <div class="row">
+    <div class="field" style="grid-column:span 2"><label>住所</label><input type="text" name="requester_address" value="{{ c.requester_address }}"></div>
+    <div class="field"><label>電話</label><input type="tel" name="requester_phone" value="{{ c.requester_phone }}"></div>
+    <div class="field"><label>メール</label><input type="email" name="requester_email" value="{{ c.requester_email }}"></div>
+  </div>
+  <div class="field"><label>請求の目的・理由（任意）</label><input type="text" name="purpose" value="{{ c.purpose }}">
+    <div class="hint">開示請求では目的の記載を求めない運用が一般的です。請求者が任意に記載した場合のみ</div></div>
+</fieldset>
+
+<fieldset id="extfields"><legend>外部照会</legend>
+  <div class="row">
+    <div class="field"><label>照会文書番号</label><input type="text" name="ext_doc_no" value="{{ c.ext_doc_no }}"></div>
+    <div class="field"><label>照会文書の日付</label><input type="date" name="ext_doc_date" value="{{ c.ext_doc_date or '' }}"></div>
+    <div class="field"><label>先方指定の回答期限</label><input type="date" name="ext_due_date" value="{{ c.ext_due_date or '' }}">
+      <div class="hint">院内期限と別に管理し、早いほうでアラート</div></div>
+    <div class="field"><label>本人同意の有無・内容</label><input type="text" name="patient_consent" value="{{ c.patient_consent }}" placeholder="同意書（写し）添付 など"></div>
+  </div>
+</fieldset>
+
+<fieldset><legend>開示を求める範囲</legend>
+  <div class="row">
+    <div class="field"><label>期間（から）</label><input type="date" name="scope_from" value="{{ c.scope_from or '' }}"></div>
+    <div class="field"><label>期間（まで）</label><input type="date" name="scope_to" value="{{ c.scope_to or '' }}"></div>
+    <div class="field"><label>主治医</label><select name="doctor"><option value="">-</option>
+      {% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if c.doctor_id == d.id }}>{{ d.name }}（{{ d.dept }}）</option>{% endfor %}</select></div>
+    <div class="field"><label>希望する交付方法</label><select name="delivery_method"><option value="">-</option>
+      {% for d in delivery_methods %}<option value="{{ d.id }}" {{ 'selected' if c.delivery_method_id == d.id }}>{{ d.name }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="field"><label>診療科</label><div class="checks">
+    {% for d in departments %}<label><input type="checkbox" name="scope_departments" value="{{ d.code }}" {{ 'checked' if d.code in deps }}> {{ d.name }}</label>{% endfor %}
+  </div></div>
+  <div class="field"><label>記録の種類</label><div class="checks">
+    {% for r in record_types %}<label><input type="checkbox" name="scope_records" value="{{ r.code }}" {{ 'checked' if r.code in recs }}> {{ r.name }}</label>{% endfor %}
+  </div></div>
+  <div class="field"><label>範囲の補足（訂正等請求の場合は請求内容）</label><textarea name="scope_note" rows="2">{{ c.scope_note }}</textarea></div>
+</fieldset>
+
+<div class="field"><label>備考（院内メモ）</label><textarea name="notes" rows="2">{{ c.notes }}</textarea></div>
+<div class="btns"><button class="btn">{{ '受付登録（受付番号を採番）' if is_new else '保存' }}</button>
+  <a class="btn sub" href="{{ '/' if is_new else '/cases/' ~ c.id }}">キャンセル</a></div>
+</form>
+{% endblock %}

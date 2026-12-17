@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>マスタ：{{ title }}</h1>
+  <div class="actions"><a class="btn sub" href="/admin/masters/{{ key }}/csv">CSV出力</a></div></div>
+{% if key in ('reason_types','request_types') %}<div class="note warn">根拠欄の法令名・条番号は<b>サンプル</b>です。導入時に最新の法令・ガイドライン・通知を確認して修正してください。</div>{% endif %}
+<div class="card">
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr>{% for f, h, t in spec %}<th>{{ h }}</th>{% endfor %}<th></th></tr></thead>
+    {% for r in rows %}
+    <tr style="{{ 'opacity:.5' if not r.active }}">
+      {% for f, h, t in spec %}<td data-l="{{ h }}">{% set v = r[f] %}{% if t == 'bool' %}{{ '○' if v else '' }}{% elif f == 'category' %}{{ CATEGORY.get(v, v) }}{% elif f == 'kind' %}{{ DECISION_KIND.get(v, v) }}{% else %}{{ v }}{% endif %}</td>{% endfor %}
+      <td><a class="btn sub sm" href="?edit={{ r.id }}#form">編集</a></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="small muted">使わなくなった項目は削除せず「有効」を外してください（過去の案件の表示に必要なため）。</p>
+</div>
+<div class="grid g2">
+<form method="post" class="card" id="form">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <input type="hidden" name="id" value="{{ edit.id if edit else '' }}">
+  <h2>{{ '編集' if edit else '追加' }}</h2>
+  {% for f, h, t in spec %}
+  {% set v = edit[f] if edit else ('' if t != 'bool' else (f == 'active' or f == 'fee_applicable')) %}
+  <div class="field">
+    {% if t == 'bool' %}<label class="inline"><input type="checkbox" name="{{ f }}" value="1" {{ 'checked' if v }}> {{ h }}</label>
+    {% elif f == 'category' %}<label>{{ h }}</label><select name="{{ f }}">{% for k, l in CATEGORY.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ l }}</option>{% endfor %}</select>
+    {% elif f == 'categories' %}<label>{{ h }}（カンマ区切り：{{ CATEGORY|join(',') }}）</label><input type="text" name="{{ f }}" value="{{ v }}">
+    {% elif f == 'kind' %}<label>{{ h }}</label><select name="{{ f }}">{% for k, l in DECISION_KIND.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ l }}</option>{% endfor %}</select>
+    {% elif f == 'notice_template' %}<label>{{ h }}</label><select name="{{ f }}"><option value=""></option>{% for k, l in DOC_KINDS.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ l }}</option>{% endfor %}</select>
+    {% elif f == 'approval_route' %}<label>{{ h }}</label><input type="text" name="{{ f }}" value="{{ v or 'standard' }}" list="routes"><datalist id="routes">{% for r in routes %}<option value="{{ r }}">{% endfor %}</datalist>
+    {% elif f == 'required_docs' %}<label>{{ h }}（確認書類コードをカンマ区切り）</label><input type="text" name="{{ f }}" value="{{ v }}">
+    {% elif f == 'description' %}<label>{{ h }}</label><textarea name="{{ f }}" rows="2">{{ v }}</textarea>
+    {% else %}<label>{{ h }}</label><input type="{{ 'number' if t == 'int' else 'text' }}" name="{{ f }}" value="{{ v if v != None else '' }}" {{ 'required' if f in ('code','name') }}>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="btns"><button class="btn">保存</button>{% if edit %}<a class="btn sub" href="/admin/masters/{{ key }}">新規追加に切替</a>{% endif %}</div>
+</form>
+<form method="post" action="/admin/masters/{{ key }}/csv" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>CSV取込</h2>
+  <p class="small muted">見出し：{% for f, h, t in spec %}{{ h }}{{ '、' if not loop.last }}{% endfor %}<br>コードが一致する行は更新、無ければ追加します。</p>
+  <div class="field"><input type="file" name="file" accept=".csv" required></div>
+  <label class="inline"><input type="checkbox" name="dry_run" value="1" checked> 確認のみ</label>
+  <div style="margin-top:.5rem"><button class="btn sub">取込</button></div>
+</form>
+</div>
+{% endblock %}

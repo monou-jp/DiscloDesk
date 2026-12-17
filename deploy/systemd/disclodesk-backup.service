@@ -1,0 +1,10 @@
+# 毎日のバックアップ（disclodesk-backup.timer から起動）
+[Unit]
+Description=DiscloDesk daily backup
+
+[Service]
+Type=oneshot
+User=disclodesk
+WorkingDirectory=/opt/disclodesk
+Environment=DD_DATA_DIR=/var/lib/disclodesk
+ExecStart=/opt/disclodesk/.venv/bin/python manage.py backup --keep 30

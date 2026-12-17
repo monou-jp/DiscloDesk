@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}エラー{% endblock %}
+{% block body %}
+<div class="card" style="max-width:640px">
+  <h1>{{ err.status_code }} {{ {403:'権限がありません',404:'見つかりません',410:'廃棄済み',400:'不正なリクエスト',500:'エラーが発生しました'}.get(err.status_code, '') }}</h1>
+  <p>{{ err.body }}</p>
+  <p><a class="btn sub" href="/">ダッシュボードへ</a></p>
+</div>
+{% endblock %}

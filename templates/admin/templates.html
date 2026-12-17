@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}帳票様式{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>帳票様式（版管理）</h1>
+<div class="note">様式を編集して保存すると<b>新しい版</b>になり、適用開始日以降の帳票に使われます。過去の版は残り、帳票出力の記録には使用した版番号が残ります。初期様式はサンプルです。院内の様式・文言に合わせて調整してください。</div>
+<div class="card"><div class="tablewrap"><table class="list stack">
+  <thead><tr><th>帳票</th><th>現行版</th><th>適用開始</th><th>版数</th><th></th></tr></thead>
+  {% for k, label, cur, n in rows %}
+  <tr><td data-l="帳票">{{ label }}</td><td data-l="現行">{{ ('第' ~ cur.version ~ '版') if cur else '-' }}</td><td data-l="開始">{{ cur.valid_from if cur else '' }}</td><td data-l="版数">{{ n }}</td>
+    <td><a class="btn sub sm" href="/admin/templates/{{ k }}">編集・履歴</a></td></tr>
+  {% endfor %}
+</table></div></div>
+{% endblock %}

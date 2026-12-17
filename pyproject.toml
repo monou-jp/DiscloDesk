@@ -1,0 +1,18 @@
+# 本プロジェクトはパッケージとして配布せず、展開して manage.py で起動する。
+# ここではメタデータとツール設定のみを持つ。
+[project]
+name = "disclodesk"
+version = "0.2.0"
+description = "診療情報開示請求・外部照会 受付管理システム（院内LAN向け）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "門王 (monou.jp)" }]
+
+[project.urls]
+Homepage = "https://github.com/monou-jp/DiscloDesk"
+Issues = "https://github.com/monou-jp/DiscloDesk/issues"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

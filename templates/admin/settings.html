@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}初期設定{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>初期設定</h1>
+{% if welcome %}<div class="flash ok">セットアップが完了しました。医療機関の運用に合わせて、以下の設定と各マスタ（料金表・期限ルール・帳票様式・承認フロー）を確認してください。初期値はすべて<b>サンプル</b>です。</div>{% endif %}
+<div class="note">
+<b>導入時のチェックリスト</b>
+<ol style="margin:.3rem 0 0;padding-left:1.3rem">
+<li>医療機関情報・受付番号の形式（この画面）</li>
+<li><a href="/admin/fees">料金表</a>：院内規程の金額に変更（サンプル表示を外す）</li>
+<li><a href="/admin/deadlines">期限ルール</a>：院内規程で定めた対応期限を登録</li>
+<li><a href="/admin/holidays">休診日</a>：祝日・年末年始（営業日計算に使用）</li>
+<li><a href="/admin/routes">承認フロー</a>：担当者→責任者などの段階と承認者</li>
+<li><a href="/admin/templates">帳票様式</a>：通知書の文言を院内様式に合わせる</li>
+<li><a href="/admin/masters/reason_types">不開示等の理由</a>・<a href="/admin/masters/request_types">請求種別</a>の根拠表記を最新の法令・通知で確認</li>
+<li><a href="/admin/users">ユーザー</a>登録（CSV一括可）</li>
+</ol></div>
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="row">
+  {% for k, m in s.items() if m.kind != 'hidden' %}
+    <div class="field">
+      <label>{{ m.label }}</label>
+      {% if m.kind.startswith('select:') %}
+        <select name="{{ k }}">{% for o in m.kind[7:].split(',') %}<option {{ 'selected' if m.value == o }}>{{ o }}</option>{% endfor %}</select>
+      {% else %}
+        <input type="{{ 'number' if m.kind == 'int' else 'text' }}" name="{{ k }}" value="{{ m.value }}">
+      {% endif %}
+      {% if m.desc %}<div class="hint">{{ m.desc }}{% if k == 'receipt_format' %}（例：<b>{{ sample_no }}</b>）{% endif %}</div>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <button class="btn">保存</button>
+</form>
+{% endblock %}

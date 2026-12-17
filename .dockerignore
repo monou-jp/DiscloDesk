@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+.venv
+venv
+data
+**/__pycache__
+*.pyc
+tests
+docs
+deploy
+sample_data
+*.zip

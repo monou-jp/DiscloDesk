@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}意見照会{% endblock %}
+{% block body %}
+<h1>あなたへの意見照会</h1>
+<div class="card">
+  <h2>回答待ち <span class="badge b-warn">{{ pending|length }}</span></h2>
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>受付番号</th><th>種別</th><th>患者</th><th>請求者</th><th>照会日</th><th>回答期限</th><th></th></tr></thead>
+    {% for o in pending %}
+    <tr><td data-l="受付番号"><b>{{ o.case.receipt_no }}</b></td><td data-l="種別">{{ o.case.request_type.name }}</td>
+      <td data-l="患者">{{ o.case.patient_name }}（{{ o.case.patient_id }}）</td>
+      <td data-l="請求者">{{ o.case.requester_category.name }} {{ o.case.requester_relation }}</td>
+      <td data-l="照会日">{{ o.requested_at|dt('%Y-%m-%d') }}</td>
+      <td data-l="期限">{% if o.reply_due and o.reply_due < today() %}<span class="badge due-over">{{ o.reply_due }}</span>{% else %}{{ o.reply_due or '-' }}{% endif %}</td>
+      <td><a class="btn sm" href="/opinions/{{ o.id }}">回答する</a></td></tr>
+    {% else %}<tr><td colspan="7" class="muted center">回答待ちの照会はありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h2>回答済み（最近30件）</h2>
+  <div class="tablewrap"><table class="list stack">
+    {% for o in done %}
+    <tr><td data-l="受付番号">{{ o.case.receipt_no }}</td><td data-l="患者">{{ o.case.patient_name }}</td>
+      <td data-l="回答">{{ OPINION.get(o.opinion, o.opinion) }}</td><td data-l="回答日">{{ o.answered_at|dt }}</td>
+      <td><a href="/cases/{{ o.case.id }}">案件</a></td></tr>
+    {% else %}<tr><td class="muted">ありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

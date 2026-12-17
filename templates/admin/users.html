@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}ユーザー{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>ユーザー管理</h1>
+  <div class="actions"><a class="btn" href="/admin/users/new">＋ 追加</a><a class="btn sub" href="/admin/users/csv">CSV出力</a></div></div>
+<div class="card">
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>ログインID</th><th>氏名</th><th>部署・役職</th><th>役割</th><th>状態</th><th>最終ログイン</th></tr></thead>
+    {% for u in rows %}
+    <tr><td data-l="ID"><a href="/admin/users/{{ u.id }}">{{ u.login_id }}</a></td><td data-l="氏名">{{ u.name }}</td><td data-l="部署">{{ u.dept }} {{ u.title }}</td>
+      <td data-l="役割">{{ u.role_label }}</td>
+      <td data-l="状態">{% if not u.active %}<span class="badge">無効</span>{% elif u.locked_until and u.locked_until > now() %}<span class="badge b-bad">ロック中</span>{% else %}<span class="badge b-ok">有効</span>{% endif %}{% if u.must_change_pw %} <span class="badge b-warn">初期PW</span>{% endif %}</td>
+      <td data-l="最終ログイン" class="small">{{ u.last_login|dt }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+<div class="grid g2">
+<form method="post" action="/admin/users/csv" enctype="multipart/form-data" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>CSV一括登録・更新</h2>
+  <p class="small muted">列：ログインID, 氏名, カナ, 部署, 役職, 役割（viewer/doctor/clerk/approver/admin または日本語名）, 有効。新規ユーザーには初期パスワードを発行します。</p>
+  <div class="field"><input type="file" name="file" accept=".csv" required></div>
+  <label class="inline"><input type="checkbox" name="dry_run" value="1" checked> 確認のみ（登録しない）</label>
+  <div style="margin-top:.5rem"><button class="btn sub">取込</button></div>
+</form>
+<div class="card">
+  <h2>役割と権限</h2>
+  <table class="list small">
+    {% for r, label in ROLES.items() %}<tr><th>{{ label }}</th><td>{{ '全権限' if '*' in PERMS[r] else PERMS[r]|sort|join(', ') }}</td></tr>{% endfor %}
+  </table>
+  <p class="small muted">医師は「自分が主治医または意見照会先の案件」だけを閲覧できます。</p>
+</div>
+</div>
+{% endblock %}

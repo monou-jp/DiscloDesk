@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}統計{% endblock %}
+{% macro bars(data) %}
+{% set mx = (data|map(attribute=1)|max) if data else 1 %}
+<table class="list">
+{% for k, v in data %}<tr><td>{{ k }}</td><td class="num">{{ v }}</td><td class="bartd"><div class="bar" style="width:{{ (v / mx * 100)|round }}%"></div></td></tr>
+{% else %}<tr><td class="muted">データなし</td></tr>{% endfor %}
+</table>
+{% endmacro %}
+{% block body %}
+<div class="pagehead">
+  <h1>統計・年次報告</h1>
+  <form class="actions" method="get">
+    <select name="fy" style="width:auto">{% for y in years|reverse %}<option value="{{ y }}" {{ 'selected' if y == fy }}>{{ y }}年度</option>{% endfor %}</select>
+    <button class="btn sub">表示</button>
+    <a class="btn sub" href="/stats?fy={{ fy }}&csv=1">CSV出力</a>
+    <a class="btn" href="/stats?fy={{ fy }}&print=1" target="_blank">年次報告（印刷）</a>
+  </form>
+</div>
+<p class="muted">{{ start }} 〜 {{ end }}（受付日基準）</p>
+<div class="grid g4" style="margin-bottom:1rem">
+  <div class="stat"><div class="n">{{ s.total }}</div><div class="l">受付件数</div></div>
+  <div class="stat"><div class="n">{{ s.days.avg }}<span class="small">日</span></div><div class="l">平均対応日数（中央値 {{ s.days.median }}日）</div></div>
+  <div class="stat {{ 'bad' if s.overdue_done }}"><div class="n">{{ s.overdue_done }}</div><div class="l">期限を超えて完了</div></div>
+  <div class="stat"><div class="n">{{ s.open }}</div><div class="l">未完了</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>請求種別</h2>{{ bars(s.by_type) }}</div>
+  <div class="card"><h2>請求者区分</h2>{{ bars(s.by_requester) }}</div>
+  <div class="card"><h2>結果</h2>{{ bars(s.by_result) }}</div>
+  <div class="card"><h2>月別受付件数</h2>{{ bars(s.by_month) }}</div>
+</div>
+<div class="card">
+  <h2>種別ごとの対応日数（完了分・受付〜交付）</h2>
+  <div class="tablewrap"><table class="list">
+    <tr><th>種別</th><th class="num">件数</th><th class="num">平均</th><th class="num">中央値</th><th class="num">最大</th></tr>
+    {% for t, d in s.days_by_type.items() %}<tr><td>{{ t }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.avg }}</td><td class="num">{{ d.median }}</td><td class="num">{{ d.max }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h2>種別 × 結果</h2>
+  <div class="tablewrap"><table class="list">
+    <tr><th>種別</th>{% for r in s.results_cols %}<th class="num">{{ r }}</th>{% endfor %}</tr>
+    {% for t, row in s.by_type_result.items() %}<tr><td>{{ t }}</td>{% for r in s.results_cols %}<td class="num">{{ row.get(r, '') }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+</div>
+<p class="muted small">手数料収入（入金ベース）：{{ s.fee_sum|yen }}円</p>
+{% endblock %}

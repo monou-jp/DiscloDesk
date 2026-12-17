@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}受付台帳CSV取込{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>既存の受付台帳（Excel）からの移行</h1>
+<div class="note">
+Excel の台帳を下記の列名に合わせて「CSV（コンマ区切り）」または「CSV UTF-8」で保存し、取り込んでください。<br>
+・必須列：<b>受付日・請求種別・請求者区分</b>（名称またはコードがマスタに一致すること）<br>
+・受付番号が空なら自動採番、既存の受付番号と重複する行はエラー（二重取込防止）<br>
+・診療科・記録の種類は「、」区切りで複数可。日付は 2025-06-01 / 2025/6/1 / 2025年6月1日 に対応<br>
+・まず「確認のみ」で実行し、エラーが無いことを確かめてから取り込んでください。1件でもエラーがあると全件取り消します。
+</div>
+<div class="grid g2">
+<form method="post" enctype="multipart/form-data" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>取込</h2>
+  <div class="field"><input type="file" name="file" accept=".csv" required></div>
+  <label class="inline"><input type="checkbox" name="dry_run" value="1" checked> 確認のみ（登録しない）</label>
+  <div style="margin-top:.5rem"><button class="btn">取込</button> <a class="btn sub" href="/admin/import-cases/template.csv">テンプレートCSV</a></div>
+</form>
+<div class="card"><h2>列名一覧</h2><p class="small">{{ header|join('、') }}</p></div>
+</div>
+{% endblock %}

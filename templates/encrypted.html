@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}パスワード付PDF{% endblock %}
+{% block body %}
+<h1>パスワード付PDFを作成しました</h1>
+<div class="card">
+  <p>元ファイル：{{ a.original_name }}<br>作成ファイル：<b>{{ new.original_name }}</b>（AES-256）</p>
+  <div class="hash">SHA-256 {{ new.sha256 }}</div>
+  <h2 style="margin-top:1rem">開封パスワード</h2>
+  <div class="pw-box" id="pw">{{ password }}</div>
+  <p><button class="btn sub sm" data-copy="pw" type="button">コピー</button></p>
+  <div class="note warn">
+    このパスワードは<b>システムに保存されません</b>。この画面を閉じると再表示できません。<br>
+    ・ファイル（媒体）とパスワードは<b>別の経路</b>で伝えてください（例：媒体は窓口手交、パスワードは後日電話で本人確認のうえ伝達）。<br>
+    ・伝達方法は交付記録の「パスワードの伝達方法」に記録してください。<br>
+    ・紛失した場合は元ファイルから作り直します（パスワードの再発行は不可）。
+  </div>
+  <a class="btn" href="/cases/{{ c.id }}#files">案件に戻る</a>
+</div>
+{% endblock %}

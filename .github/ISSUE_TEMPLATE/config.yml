@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 脆弱性の報告 / Security vulnerability
+    url: https://github.com/monou-jp/DiscloDesk/security/advisories/new
+    about: セキュリティ上の問題は公開の Issue ではなく、こちらから非公開で報告してください。
+  - name: 商用ライセンス・導入支援のお問い合わせ / Commercial license
+    url: https://monou.jp
+    about: 有償の独自ライセンスや導入支援のご相談はこちら。

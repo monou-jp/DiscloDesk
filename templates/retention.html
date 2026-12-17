@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}保管期限管理{% endblock %}
+{% block body %}
+<h1>保管期限管理</h1>
+<div class="note">保管期限は資料の種類ごとに「管理 → 設定」で年数を設定します（初期値はサンプル）。廃棄するとファイル実体を上書き削除し、<b>ファイル名・ハッシュ値・廃棄日・実施者・理由</b>を廃棄記録として残します。案件の記録自体は削除されません。</div>
+<form method="post" class="card" data-confirm="選択したファイルを廃棄します。元に戻せません。よろしいですか？">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>保管期限を過ぎた資料 <span class="badge b-warn">{{ rows|length }}</span></h2>
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th><input type="checkbox" data-checkall=".aid"></th><th>保管期限</th><th>受付番号</th><th>種類</th><th>ファイル</th><th>登録日</th></tr></thead>
+    {% for a in rows %}
+    <tr><td><input type="checkbox" class="aid" name="aid" value="{{ a.id }}"></td><td data-l="期限">{{ a.retention_until }}</td>
+      <td data-l="受付番号"><a href="/cases/{{ a.case_id }}#files">{{ a.case.receipt_no if a.case else '-' }}</a></td>
+      <td data-l="種類">{{ a.kind_label }}</td><td data-l="ファイル">{{ a.original_name }} <span class="small muted">{{ a.size|filesize }}</span></td>
+      <td data-l="登録日">{{ a.uploaded_at|dt('%Y-%m-%d') }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted center">ありません</td></tr>{% endfor %}
+  </table></div>
+  {% if rows %}<div class="btns" style="margin-top:.6rem"><input type="text" name="reason" value="保管期限満了" style="width:18rem"><button class="btn danger">選択した資料を廃棄</button></div>{% endif %}
+</form>
+<div class="card">
+  <h2>90日以内に期限を迎える資料</h2>
+  <div class="tablewrap"><table class="list">
+    {% for a in upcoming %}<tr><td>{{ a.retention_until }}</td><td><a href="/cases/{{ a.case_id }}#files">{{ a.case.receipt_no if a.case else '-' }}</a></td><td>{{ a.original_name }}</td></tr>
+    {% else %}<tr><td class="muted">ありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h2>廃棄記録（最近100件）</h2>
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>廃棄日時</th><th>受付番号</th><th>ファイル</th><th>SHA-256</th><th>保管期限</th><th>方法・理由</th><th>実施者</th></tr></thead>
+    {% for l in logs %}
+    <tr><td data-l="日時">{{ l.disposed_at|dt }}</td><td data-l="受付番号">{{ l.case_receipt_no }}</td><td data-l="ファイル">{{ l.file_name }}</td>
+      <td data-l="SHA-256"><span class="hash">{{ l.sha256[:24] }}…</span></td><td data-l="期限">{{ l.retention_until or '' }}</td>
+      <td data-l="理由">{{ l.method }}／{{ l.reason }}</td><td data-l="実施者">{{ l.disposed_by.name if l.disposed_by else '' }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted center">ありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

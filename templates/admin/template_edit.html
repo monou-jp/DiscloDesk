@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}様式 {{ label }}{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>帳票様式：{{ label }}</h1>
+{% if error %}<div class="flash error">テンプレートの誤り：{{ error }}</div>{% endif %}
+<div class="grid side">
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="field"><label>本文（HTML ＋ Jinja2。安全のためサンドボックスで実行）</label><textarea class="code" name="body" spellcheck="false">{{ body }}</textarea></div>
+  <div class="row">
+    <div class="field"><label>適用開始日</label><input type="date" name="valid_from" value="{{ today() }}"></div>
+    <div class="field"><label>変更内容のメモ</label><input type="text" name="change_note" placeholder="文言修正、院内規程改定に伴う変更 など"></div>
+  </div>
+  <div class="btns"><button class="btn sub" name="action" value="preview" data-noblock>プレビュー</button><button class="btn" name="action" value="save">新しい版として保存</button></div>
+</form>
+<div>
+  <div class="card"><h2>使える変数</h2>
+    <table class="list small">{% for v, d in help %}<tr><td class="mono">{{ v }}</td><td>{{ d }}</td></tr>{% endfor %}</table>
+    <p class="small muted">フィルタ：<code>|wareki</code>（令和表記） <code>|jdate</code>（西暦） <code>|yen</code>（3桁区切り）<br>CSSクラス：doc-title, doc-to, doc-from, doc-table, sign-box, amount, small, right</p>
+  </div>
+  <div class="card"><h2>版の履歴</h2>
+    <table class="list small">{% for v in versions %}<tr><td>第{{ v.version }}版</td><td>{{ v.valid_from }}〜{{ v.valid_to or '' }}</td><td>{{ v.created_by }}<br>{{ v.change_note }}</td><td><a href="?v={{ v.version }}">読込</a></td></tr>{% endfor %}</table>
+  </div>
+</div>
+</div>
+{% if preview %}
+<h2>プレビュー（{{ sample_case.receipt_no if sample_case else '' }} のデータで表示）</h2>
+<div class="paper">{{ preview }}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}交付記録 {{ c.receipt_no }}{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>交付の記録：{{ c.receipt_no }}</h1>
+  <div class="actions"><a class="btn sub" href="/cases/{{ c.id }}#deliver">詳細へ戻る</a></div></div>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<div class="note">決定：<b>{{ c.decision.name if c.decision else '-' }}</b>／手数料 {{ c.fee_total|yen }}円 {% if c.fee_total and not c.paid_at %}<span class="badge b-warn">未入金</span>{% endif %}</div>
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="row">
+    <div class="field"><label>交付日時</label><input type="datetime-local" name="delivered_at"></div>
+    <div class="field"><label>交付方法</label><select name="method">{% for d in delivery_methods %}<option value="{{ d.id }}" {{ 'selected' if c.delivery_method_id == d.id }}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>受取人 *</label><input type="text" name="recipient_name" value="{{ c.requester_org ~ ' ' if c.requester_org }}{{ c.requester_name }}" required></div>
+    <div class="field"><label>患者との関係</label><input type="text" name="recipient_relation" value="{{ c.requester_relation }}"></div>
+    <div class="field"><label>受取時の確認方法</label><input type="text" name="recipient_verified" placeholder="運転免許証で確認／簡易書留 など"></div>
+    <div class="field"><label>郵送の追跡番号</label><input type="text" name="tracking_no"></div>
+  </div>
+  <div class="field"><label>交付した資料の内訳</label><textarea name="items_text" rows="3" placeholder="診療録写し（2024/4〜2025/3）52枚、検査結果 8枚 など">{% if c.page_count %}写し {{ c.page_count }}枚{% endif %}</textarea></div>
+  <div class="row">
+    <div class="field"><label>枚数合計</label><input type="number" name="page_count" value="{{ c.page_count }}"></div>
+    <div class="field"><label>パスワードの伝達方法（パスワード付PDFの場合）</label><input type="text" name="password_channel" placeholder="後日電話で本人に伝達／別送郵便 など"></div>
+  </div>
+  <fieldset><legend>交付する電子ファイル（交付時点のハッシュ値を記録）</legend>
+    {% for a in atts %}
+      <div><label class="inline"><input type="checkbox" name="att" value="{{ a.id }}" {{ 'checked' if a.kind == 'delivered' }}> {{ a.original_name }} <span class="badge">{{ a.kind_label }}</span>{% if a.encrypted %}<span class="badge b-info">パスワード付</span>{% endif %}</label>
+        <div class="hash" style="margin-left:1.6rem">{{ a.sha256 }}</div></div>
+    {% else %}<p class="muted small">電子ファイルはありません（紙のみの交付）</p>{% endfor %}
+    <p class="small muted">交付前に各ファイルのハッシュを再計算し、登録時と一致しない場合は交付を中止します。</p>
+  </fieldset>
+  <div class="field"><label>備考</label><textarea name="note" rows="2"></textarea></div>
+  <div class="field"><label class="inline"><input type="checkbox" name="close" value="1" {{ 'checked' if (c.fee_total == 0 or c.paid_at) }}> 交付と同時に案件を完了にする（未入金の場合は完了にしません）</label></div>
+  <div class="btns"><button class="btn">交付を記録</button>
+    <a class="btn sub" target="_blank" href="/cases/{{ c.id }}/doc/delivery_receipt">受領書を印刷</a></div>
+</form>
+{% endblock %}

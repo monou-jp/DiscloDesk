@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}ユーザー編集{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>{{ 'ユーザー追加' if not u.id else 'ユーザー編集：' ~ u.name }}</h1>
+{% if issued %}
+<div class="card" style="border-color:var(--brand-2)">
+  <h2>初期パスワード</h2>
+  <div class="pw-box" id="pw">{{ issued }}</div> <button class="btn sub sm" type="button" data-copy="pw">コピー</button>
+  <p class="small">この画面でのみ表示されます。本人に安全な方法で伝えてください。初回ログイン時に変更が必要です。</p>
+  <a class="btn" href="/admin/users">一覧へ</a>
+</div>
+{% endif %}
+<form method="post" class="card" action="/admin/users/{{ u.id or 'new' }}">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="row">
+    <div class="field"><label>ログインID</label><input type="text" name="login_id" value="{{ u.login_id or '' }}" required autocapitalize="off"></div>
+    <div class="field"><label>氏名</label><input type="text" name="name" value="{{ u.name or '' }}" required></div>
+    <div class="field"><label>カナ</label><input type="text" name="kana" value="{{ u.kana or '' }}"></div>
+    <div class="field"><label>部署</label><input type="text" name="dept" value="{{ u.dept or '' }}"></div>
+    <div class="field"><label>役職</label><input type="text" name="title" value="{{ u.title or '' }}"></div>
+    <div class="field"><label>役割</label><select name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ v }}</option>{% endfor %}</select></div>
+  </div>
+  <label class="inline"><input type="checkbox" name="active" value="1" {{ 'checked' if u.active or not u.id }}> 有効</label>
+  <div class="btns" style="margin-top:.6rem"><button class="btn">保存</button>{% if not u.id %}<span class="small muted">保存すると初期パスワードを発行します</span>{% endif %}</div>
+</form>
+{% if u.id %}
+<div class="card btns">
+  <form method="post" action="/admin/users/{{ u.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn warn" name="action" value="reset_pw" data-confirm="パスワードを再発行します。よろしいですか？">パスワード再発行</button></form>
+  <form method="post" action="/admin/users/{{ u.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sub" name="action" value="unlock">ロック解除</button></form>
+  <a class="btn sub" href="/admin/audit?user={{ u.name }}">このユーザーの操作ログ</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}料金表 {{ s.name }}{% endblock %}
+{% set AUTO = {'none':'手入力','fixed1':'1件固定','pages':'枚数','copies':'フィルム等複写数','media':'電子媒体数','postage':'郵送通数'} %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>料金表：{{ s.name }}</h1><div class="actions"><a class="btn sub" href="?csv=1">項目CSV出力</a><a class="btn sub" href="/admin/fees">一覧</a></div></div>
+{% if used %}<div class="note warn">この版は {{ used }} 件の案件で使用されています。金額改定は「新しい版を作成」で行ってください。</div>{% endif %}
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="meta">
+  <div class="row">
+    <div class="field"><label>名称</label><input type="text" name="name" value="{{ s.name }}"></div>
+    <div class="field"><label>適用開始</label><input type="date" name="valid_from" value="{{ s.valid_from }}"></div>
+    <div class="field"><label>適用終了</label><input type="date" name="valid_to" value="{{ s.valid_to or '' }}"></div>
+    <div class="field"><label>税表示</label><input type="text" name="tax_note" value="{{ s.tax_note }}"></div>
+  </div>
+  <div class="field"><label>メモ</label><textarea name="note" rows="2">{{ s.note }}</textarea></div>
+  <label class="inline"><input type="checkbox" name="is_sample" value="1" {{ 'checked' if s.is_sample }}> サンプル（画面に注意表示を出す）</label>
+  <div style="margin-top:.5rem"><button class="btn sub">保存</button></div>
+</form>
+<div class="card"><div class="tablewrap"><table class="list stack">
+  <thead><tr><th>コード</th><th>名称</th><th class="num">単価</th><th>単位</th><th>自動数量</th><th>無料数量</th><th>順</th><th></th></tr></thead>
+  {% for it in items %}
+  <tr><td data-l="コード">{{ it.code }}</td><td data-l="名称">{{ it.name }}</td><td data-l="単価" class="num">{{ it.unit_price|yen }}円</td><td data-l="単位">{{ it.unit }}</td>
+    <td data-l="自動">{{ AUTO.get(it.auto_qty, it.auto_qty) }}</td><td data-l="無料">{{ it.free_qty or '' }}</td><td data-l="順">{{ it.sort }}</td>
+    <td class="btns"><a class="btn sub sm" href="?edit={{ it.id }}#item">編集</a>
+      <form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="delete_item"><input type="hidden" name="item_id" value="{{ it.id }}"><button class="btn sub sm" data-confirm="削除しますか？">削除</button></form></td></tr>
+  {% endfor %}
+</table></div></div>
+<div class="grid g2">
+<form method="post" class="card" id="item"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="item"><input type="hidden" name="item_id" value="{{ edit.id if edit else '' }}">
+  <h2>{{ '項目の編集' if edit else '項目の追加' }}</h2>
+  <div class="row">
+    <div class="field"><label>コード</label><input type="text" name="code" value="{{ edit.code if edit else '' }}" required></div>
+    <div class="field"><label>名称</label><input type="text" name="name" value="{{ edit.name if edit else '' }}"></div>
+    <div class="field"><label>単価（円）</label><input type="number" name="unit_price" value="{{ edit.unit_price if edit else 0 }}"></div>
+    <div class="field"><label>単位</label><input type="text" name="unit" value="{{ edit.unit if edit else '件' }}"></div>
+    <div class="field"><label>自動数量</label><select name="auto_qty">{% for k, v in AUTO.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.auto_qty == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>無料数量（例：10枚まで基本料に含む）</label><input type="number" name="free_qty" value="{{ edit.free_qty if edit else 0 }}"></div>
+    <div class="field"><label>並び順</label><input type="number" name="sort" value="{{ edit.sort if edit else 100 }}"></div>
+  </div>
+  <button class="btn">保存</button>
+</form>
+<form method="post" enctype="multipart/form-data" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="csv">
+  <h2>項目CSV取込</h2><p class="small muted">見出し：コード, 名称, 単位, 単価, 自動数量(none/fixed1/pages/copies/media/postage), 無料数量, 並び順</p>
+  <div class="field"><input type="file" name="file" accept=".csv" required></div>
+  <label class="inline"><input type="checkbox" name="dry_run" value="1" checked> 確認のみ</label>
+  <div style="margin-top:.5rem"><button class="btn sub">取込</button></div>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}バックアップ{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<div class="pagehead"><h1>バックアップ</h1>
+  <form method="post" class="actions"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn">今すぐバックアップ</button></form></div>
+<div class="note">
+バックアップは <b>DB ＋ 添付ファイル一式 ＋ 各ファイルのSHA-256一覧</b> を1つの zip にまとめます（保存先：<code>{{ dir }}</code>）。<br>
+・<b>定期実行</b>：<code>python manage.py backup --keep 30</code> をタスクスケジューラ／cron で毎日実行（30世代保持）。<br>
+・<b>院外・別媒体への保管</b>：zip には個人情報が含まれます。NAS や暗号化した外付けHDDなど、院内規程に沿った媒体へコピーしてください。<br>
+・<b>復元</b>：サーバを停止し <code>python manage.py restore バックアップ.zip</code>。復元前のデータは自動で退避されます。<br>
+・<b>整合性確認</b>：<code>python manage.py verify-backup バックアップ.zip</code>
+</div>
+<div class="card"><div class="tablewrap"><table class="list">
+  <tr><th>ファイル</th><th>サイズ</th><th>作成日時</th><th></th></tr>
+  {% for name, size, mtime in rows %}<tr><td class="mono">{{ name }}</td><td>{{ size|filesize }}</td><td>{{ mtime|dt }}</td><td><a class="btn sub sm" href="?dl={{ name }}">ダウンロード</a></td></tr>
+  {% else %}<tr><td class="muted">バックアップはまだありません</td></tr>{% endfor %}
+</table></div></div>
+{% if demo %}
+<form method="post" action="/admin/demo-reset" class="card" data-confirm="全データを消去してデモデータを再投入します。よろしいですか？"><input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>デモデータのリセット</h2><p class="small">デモモードでのみ表示されます。定期リセットは環境変数 DD_DEMO_RESET_HOURS で設定。</p>
+  <button class="btn danger">今すぐリセット</button></form>
+{% endif %}
+{% endblock %}

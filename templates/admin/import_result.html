@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<h1>{{ title }}</h1>
+<div class="card">
+  {% if dry %}<div class="flash warn">確認のみ（登録していません）</div>{% endif %}
+  {% if errors %}
+    <div class="flash error">{{ errors|length }}件のエラーがあります。{{ '' if dry else 'エラーがあるため全件取り消しました。' }}修正して再度取り込んでください。</div>
+    <table class="list">{% for row, msg in errors %}<tr><td class="nowrap">{{ row }}行目</td><td>{{ msg }}</td></tr>{% endfor %}</table>
+  {% else %}
+    <div class="flash ok">{{ ok }}件 {{ '取り込めます' if dry else 'を取り込みました' }}</div>
+  {% endif %}
+  {% if issued %}
+  <h2>発行した初期パスワード（この画面でのみ表示）</h2>
+  <table class="list">{% for lid, name, pw in issued %}<tr><td>{{ lid }}</td><td>{{ name }}</td><td class="mono">{{ pw }}</td></tr>{% endfor %}</table>
+  {% endif %}
+  <p style="margin-top:1rem"><a class="btn sub" href="{{ back }}">戻る</a></p>
+</div>
+{% endblock %}

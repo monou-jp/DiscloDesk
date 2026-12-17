@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ fy }}年度 診療情報開示等 実施状況報告</title>
+<link rel="stylesheet" href="/static/css/app.css?v={{ config.VERSION }}"></head>
+<body>
+<div class="printbar"><button class="btn" data-print>印刷／PDF保存</button><a class="btn sub" href="/stats?fy={{ fy }}">戻る</a></div>
+<div class="paper">
+  <div class="doc-meta">{{ hospital_name }}　作成日 {{ today()|jdate }}</div>
+  <h1 class="doc-title">{{ fy }}年度 診療情報の開示等 実施状況報告</h1>
+  <p>対象期間：{{ start|jdate }} 〜 {{ end|jdate }}（受付日基準）</p>
+  <h2>1. 概要</h2>
+  <table class="doc-table">
+    <tr><th>受付件数</th><td>{{ s.total }} 件</td><th>未完了</th><td>{{ s.open }} 件</td></tr>
+    <tr><th>平均対応日数</th><td>{{ s.days.avg }} 日（中央値 {{ s.days.median }} 日）</td><th>期限超過で完了</th><td>{{ s.overdue_done }} 件</td></tr>
+    <tr><th>手数料収入</th><td colspan="3">{{ s.fee_sum|yen }} 円</td></tr>
+  </table>
+  <h2>2. 区分・種別別件数</h2>
+  <table class="doc-table">{% for k, v in s.by_cat %}<tr><th>{{ k }}</th><td class="num">{{ v }} 件</td></tr>{% endfor %}</table>
+  <table class="doc-table">{% for k, v in s.by_type %}<tr><th>{{ k }}</th><td class="num">{{ v }} 件</td></tr>{% endfor %}</table>
+  <h2>3. 請求者区分別件数</h2>
+  <table class="doc-table">{% for k, v in s.by_requester %}<tr><th>{{ k }}</th><td class="num">{{ v }} 件</td></tr>{% endfor %}</table>
+  <h2>4. 結果</h2>
+  <table class="doc-table">
+    <tr><th>種別</th>{% for r in s.results_cols %}<th>{{ r }}</th>{% endfor %}</tr>
+    {% for t, row in s.by_type_result.items() %}<tr><td>{{ t }}</td>{% for r in s.results_cols %}<td class="num">{{ row.get(r, '') }}</td>{% endfor %}</tr>{% endfor %}
+  </table>
+  <h2>5. 対応日数（種別別）</h2>
+  <table class="doc-table">
+    <tr><th>種別</th><th>件数</th><th>平均</th><th>中央値</th><th>最大</th></tr>
+    {% for t, d in s.days_by_type.items() %}<tr><td>{{ t }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.avg }}</td><td class="num">{{ d.median }}</td><td class="num">{{ d.max }}</td></tr>{% endfor %}
+  </table>
+  <p class="small">※ 対応日数は受付日から交付日（交付記録が無い場合は決定日）までの暦日数。取下げは除く。</p>
+</div>
+<script src="/static/js/app.js"></script>
+</body></html>

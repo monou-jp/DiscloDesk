@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}ダッシュボード{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>ダッシュボード</h1>
+  <div class="actions">
+    {% if user.can('case.create') %}<a class="btn" href="/cases/new">＋ 新規受付</a>{% endif %}
+    {% if user.can('case.view') %}<a class="btn sub" href="/cases?assigned=me&status=open">自分の担当</a>{% endif %}
+  </div>
+</div>
+
+{% if fee_sample %}<div class="note warn">現在の料金表は<b>サンプル</b>です。院内規程に合わせて「管理 → 料金表」で金額を設定してください。</div>{% endif %}
+
+{% if my_approvals %}
+<div class="card">
+  <h2>あなたの承認待ち <span class="badge b-warn">{{ my_approvals|length }}件</span></h2>
+  {{ m.case_rows(my_approvals) }}
+</div>
+{% endif %}
+
+{% if user.can('case.view') %}
+<div class="grid g4" style="margin-bottom:1rem">
+  <a class="stat bad" href="/cases?status=open&due=over"><div class="n">{{ over|length }}</div><div class="l">期限超過</div></a>
+  <a class="stat warn" href="/cases?status=open&due=warn"><div class="n">{{ warn|length }}</div><div class="l">期限間近</div></a>
+  <a class="stat" href="/cases?status=open"><div class="n">{{ open_total }}</div><div class="l">対応中の案件</div></a>
+  <a class="stat" href="/cases?status=approving"><div class="n">{{ counts.get('approving', 0) }}</div><div class="l">承認待ち</div></a>
+</div>
+
+<div class="card">
+  <h2>進捗</h2>
+  <div class="btns">
+    {% for st in ['received','pending_docs','reviewing','approving','decided'] %}
+      <a href="/cases?status={{ st }}" class="badge st-{{ st }}" style="font-size:.9rem;padding:.3rem .8rem;text-decoration:none">{{ STATUS[st] }} {{ counts.get(st, 0) }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid side">
+  <div>
+    <div class="card">
+      <h2>期限超過・期限間近 <span class="tools"><span class="muted">院内期限と先方回答期限の早いほうで判定</span></span></h2>
+      {{ m.case_rows(over + warn) }}
+    </div>
+    <div class="card">
+      <h2>最近の受付 <span class="tools"><a href="/cases">すべて</a></span></h2>
+      {{ m.case_rows(recent) }}
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>主治医の回答待ち</h2>
+      {% for o in waiting_opinion %}
+        <div class="approval"><div style="flex:1"><a href="/cases/{{ o.case.id }}#review">{{ o.case.receipt_no }}</a> {{ o.doctor.name }} 医師<br>
+        <span class="small muted">照会 {{ o.requested_at|dt('%m/%d') }} ／ 回答期限 {{ o.reply_due or '-' }}</span></div>
+        {% if o.reply_due and o.reply_due < today() %}<span class="badge due-over">遅延</span>{% endif %}</div>
+      {% else %}<p class="muted small">ありません</p>{% endfor %}
+    </div>
+    <div class="card">
+      <h2>入金待ち</h2>
+      {% for c in unpaid %}
+        <div class="approval"><div style="flex:1"><a href="/cases/{{ c.id }}#fee">{{ c.receipt_no }}</a> {{ c.requester_org or c.requester_name|mask }}</div><b>{{ c.fee_total|yen }}円</b></div>
+      {% else %}<p class="muted small">ありません</p>{% endfor %}
+    </div>
+    {% if inbox or expired %}
+    <div class="card">
+      <h2>お知らせ</h2>
+      {% if inbox %}<p><a href="/import">取込フォルダに {{ inbox }} 件のファイルがあります</a></p>{% endif %}
+      {% if expired %}<p><a href="/retention">保管期限を過ぎた資料が {{ expired }} 件あります</a></p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card"><p>閲覧できる案件がありません。</p></div>
+{% endif %}
+{% endblock %}

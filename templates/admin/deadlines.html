@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}期限ルール{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>期限ルール（版管理）</h1>
+<div class="note">院内規程で定めた対応期限を、請求種別ごと（未指定は全種別の既定）に設定します。新しい版を登録すると、同じ対象の現行版は前日で終了し、<b>過去の版は履歴として残ります</b>。案件には受付日時点の版が適用され、受付済み案件の期限は変わりません。<br>
+<span class="sample">サンプル</span> 初期値の日数は院内規程の例であり、法令で定められた日数ではありません。</div>
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>新しい版を登録</h2>
+  <div class="row">
+    <div class="field"><label>対象の請求種別</label><select name="request_type"><option value="">（全種別の既定）</option>{% for t in types %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>日数</label><input type="number" name="days" value="14" min="0" required></div>
+    <div class="field"><label>数え方</label><select name="day_basis"><option value="calendar">暦日</option><option value="business">営業日（土日・休診日を除く）</option></select></div>
+    <div class="field"><label>警告日数（期限の何日前から）</label><input type="number" name="warn_days" value="3" min="0"></div>
+    <div class="field"><label>適用開始日</label><input type="date" name="valid_from" value="{{ today() }}"></div>
+    <div class="field"><label>根拠・メモ</label><input type="text" name="note" placeholder="院内規程第○条 など"></div>
+  </div>
+  <button class="btn">登録</button>
+</form>
+<div class="card"><div class="tablewrap"><table class="list stack">
+  <thead><tr><th>対象</th><th>日数</th><th>警告</th><th>適用期間</th><th>メモ</th></tr></thead>
+  {% for r in rows %}
+  <tr style="{{ 'opacity:.55' if r.valid_to and r.valid_to < today() }}"><td data-l="対象">{{ r.request_type.name if r.request_type else '（既定）' }}</td>
+    <td data-l="日数">{{ r.days }}{{ '営業日' if r.day_basis == 'business' else '日' }}</td><td data-l="警告">{{ r.warn_days }}日前</td>
+    <td data-l="期間">{{ r.valid_from }} 〜 {{ r.valid_to or '現行' }}</td><td data-l="メモ" class="small">{{ r.note }}</td></tr>
+  {% endfor %}
+</table></div></div>
+{% endblock %}

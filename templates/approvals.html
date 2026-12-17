@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}承認{% endblock %}
+{% block body %}
+<h1>承認</h1>
+<div class="card">
+  <h2>あなたが判断する案件 <span class="badge b-warn">{{ rows|length }}</span></h2>
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>受付番号</th><th>種別</th><th>患者</th><th>決定案</th><th>段階</th><th>期限</th></tr></thead>
+    {% for c in rows %}{% set s = pending_step(c) %}
+    <tr><td data-l="受付番号"><a href="/cases/{{ c.id }}#review"><b>{{ c.receipt_no }}</b></a></td><td data-l="種別">{{ c.request_type.name }}</td>
+      <td data-l="患者">{{ c.patient_name|mask }}</td><td data-l="決定案">{{ c.proposed_decision.name if c.proposed_decision else '' }}</td>
+      <td data-l="段階">{{ s.step_name if s else '' }}</td><td data-l="期限">{{ m.due(c) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted center">ありません</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% if others %}
+<div class="card">
+  <h2>その他の承認待ち</h2>
+  <div class="tablewrap"><table class="list stack">
+    {% for c in others %}{% set s = pending_step(c) %}
+    <tr><td data-l="受付番号"><a href="/cases/{{ c.id }}#review">{{ c.receipt_no }}</a></td><td data-l="種別">{{ c.request_type.name }}</td>
+      <td data-l="段階">{{ s.step_name if s else '' }}（{{ s.user_required.name if s and s.user_required else (ROLES.get(s.role) if s else '') }}）</td><td data-l="期限">{{ m.due(c) }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

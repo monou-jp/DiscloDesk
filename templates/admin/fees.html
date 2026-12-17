@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}料金表{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>料金表（版管理）</h1>
+<div class="note">料金改定のときは「新しい版を作成」してください。現行版は前日で終了し、過去の版は残ります。手数料計算では受付日時点の版が既定で選ばれ、確定済みの明細は版を変えても変わりません。</div>
+<div class="card"><div class="tablewrap"><table class="list stack">
+  <thead><tr><th>名称</th><th>適用期間</th><th>項目数</th><th></th></tr></thead>
+  {% for s in rows %}
+  <tr><td data-l="名称"><a href="/admin/fees/{{ s.id }}">{{ s.name }}</a> {% if s.is_sample %}<span class="sample">サンプル</span>{% endif %} {% if current and current.id == s.id %}<span class="badge b-ok">現行</span>{% endif %}</td>
+    <td data-l="期間">{{ s.valid_from }} 〜 {{ s.valid_to or '' }}</td><td data-l="項目">{{ s.items.count() }}</td><td><a class="btn sub sm" href="/admin/fees/{{ s.id }}">編集</a></td></tr>
+  {% endfor %}
+</table></div></div>
+<form method="post" action="/admin/fees/new" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+  <h2>新しい版を作成</h2>
+  <div class="row">
+    <div class="field"><label>名称</label><input type="text" name="name" placeholder="開示手数料表（2027年4月改定）"></div>
+    <div class="field"><label>適用開始日</label><input type="date" name="valid_from" required></div>
+    <div class="field"><label>項目をコピーする版</label><select name="copy_from"><option value="">（コピーしない）</option>{% for s in rows %}<option value="{{ s.id }}" {{ 'selected' if current and current.id == s.id }}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>税表示</label><input type="text" name="tax_note" value="税込"></div>
+  </div>
+  <div class="field"><label>根拠・メモ</label><input type="text" name="note"></div>
+  <button class="btn">作成</button>
+</form>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}手数料 {{ c.receipt_no }}{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>手数料：{{ c.receipt_no }}</h1>
+  <div class="actions"><a class="btn sub" href="/cases/{{ c.id }}#fee">詳細へ戻る</a></div></div>
+{% if sch.is_sample %}<div class="note warn">適用中の料金表「{{ sch.name }}」は<b>サンプル</b>です。実際の金額は院内規程に従って設定してください。</div>{% endif %}
+<div class="grid side">
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="row">
+    <div class="field"><label>料金表（受付日 {{ c.received_at }} 時点の版が既定）</label>
+      <select name="schedule">{% for s in schedules %}<option value="{{ s.id }}" {{ 'selected' if s.id == sch.id }}>{{ s.name }}（{{ s.valid_from }}〜{{ s.valid_to or '' }}）</option>{% endfor %}</select></div>
+    <div class="field"><label>枚数（写し・PDF頁）</label><input type="number" min="0" name="page_count" value="{{ c.page_count }}"></div>
+    <div class="field"><label>フィルム等の複写数</label><input type="number" min="0" name="copy_count" value="{{ c.copy_count }}"></div>
+    <div class="field"><label>電子媒体の枚数</label><input type="number" min="0" name="media_count" value="{{ c.media_count }}"></div>
+    <div class="field"><label>郵送通数</label><input type="number" min="0" name="postage_count" value="{{ c.postage_count }}"></div>
+  </div>
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>項目</th><th class="num">単価</th><th>数量</th><th class="num">金額</th><th>算定</th></tr></thead>
+    {% for l in lines %}
+    <tr>
+      <td>{{ l.name }}</td><td class="num">{{ l.unit_price|yen }}円/{{ l.unit }}</td>
+      <td style="min-width:7rem"><input type="number" min="0" id="q_{{ l.item_code }}" name="qty_{{ l.item_code }}" value="{{ l.qty }}"></td>
+      <td class="num">{{ l.amount|yen }}円</td>
+      <td class="small">{% if l.auto == 'none' %}手入力{% else %}<label class="inline"><input type="checkbox" name="manual_{{ l.item_code }}" value="1" data-manual="q_{{ l.item_code }}" {{ 'checked' if l.item_code in manual_codes }}> 手修正</label>
+        <span class="muted">自動：{{ {'fixed1':'1件','pages':'枚数','copies':'複写数','media':'媒体数','postage':'郵送数'}[l.auto] }}{% if l.free_qty %}−{{ l.free_qty }}{% endif %}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    <tr><th colspan="3">合計</th><td class="num fee-total">{{ total|yen }}円</td><td></td></tr>
+  </table></div>
+  <div class="row" style="margin-top:.8rem">
+    <div class="field"><label class="inline"><input type="checkbox" name="fee_exempt" value="1" {{ 'checked' if c.fee_exempt }}> 手数料を減免する</label></div>
+    <div class="field"><label>減免理由</label><input type="text" name="fee_exempt_reason" value="{{ c.fee_exempt_reason }}"></div>
+    <div class="field"><label>請求書番号</label><input type="text" name="invoice_no" value="{{ c.invoice_no }}" placeholder="空欄で自動"></div>
+    <div class="field"><label>請求日</label><input type="date" name="invoiced_at" value="{{ c.invoiced_at or '' }}"></div>
+  </div>
+  <div class="btns">
+    <button class="btn sub" name="action" value="calc" data-noblock>再計算</button>
+    <button class="btn" name="action" value="save">この金額で確定</button>
+  </div>
+</form>
+
+<div>
+  <form method="post" class="card">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="hidden" name="schedule" value="{{ sch.id }}">
+    {% for f in ['page_count','copy_count','media_count','postage_count'] %}<input type="hidden" name="{{ f }}" value="{{ c[f] }}">{% endfor %}
+    {% if c.fee_exempt %}<input type="hidden" name="fee_exempt" value="1"><input type="hidden" name="fee_exempt_reason" value="{{ c.fee_exempt_reason }}">{% endif %}
+    <h2>入金の記録</h2>
+    <p>確定済み請求額：<b>{{ c.fee_total|yen }}円</b></p>
+    <div class="field"><label>入金日</label><input type="date" name="paid_at" value="{{ c.paid_at or today() }}"></div>
+    <div class="field"><label>入金額</label><input type="number" min="0" name="paid_amount" value="{{ c.paid_amount or c.fee_total }}"></div>
+    <div class="field"><label>方法</label><select name="pay_method">{% for v in ['現金','銀行振込','現金書留','キャッシュレス','その他'] %}<option {{ 'selected' if c.pay_method == v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>領収書番号</label><input type="text" name="receipt_doc_no" value="{{ c.receipt_doc_no }}" placeholder="空欄で自動"></div>
+    <button class="btn" name="action" value="pay">入金を記録</button>
+  </form>
+  <div class="card">
+    <h2>帳票</h2>
+    <div class="btns"><a class="btn sub sm" target="_blank" href="/cases/{{ c.id }}/doc/invoice">請求書</a>
+      <a class="btn sub sm" target="_blank" href="/cases/{{ c.id }}/doc/receipt">領収書</a></div>
+    <p class="small muted">帳票は確定済みの明細を使います。再計算後は「確定」してから出力してください。</p>
+  </div>
+</div>
+</div>
+{% endblock %}

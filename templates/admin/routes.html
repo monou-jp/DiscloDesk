@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}承認フロー{% endblock %}
+{% block body %}
+{% include "admin/_nav.html" %}
+<h1>承認フロー</h1>
+<div class="note">フロー名ごとに段階を並べます。請求種別マスタの「承認フロー」欄でどのフローを使うか指定します。段階に<b>個人</b>を指定するとその人だけが、指定しなければ<b>役割</b>の全員が承認できます。管理者は代行承認できます。</div>
+{% for route, steps in by_route.items() %}
+<div class="card">
+  <h2>{{ route }} <span class="tools muted">使用する種別：{{ (usage.get(route) or ['なし'])|join('、') }}</span></h2>
+  {% for s in steps %}
+  <form method="post" class="btns" style="margin-bottom:.4rem"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ s.id }}">
+    <b style="width:2rem">{{ s.step_no }}.</b>
+    <input type="text" name="name" value="{{ s.name }}" style="width:16rem">
+    <select name="role" style="width:auto">{% for k, v in ROLES.items() if k in ('approver','admin','clerk') %}<option value="{{ k }}" {{ 'selected' if s.role == k }}>{{ v }}</option>{% endfor %}</select>
+    <select name="user" style="width:auto"><option value="">（役割の誰でも）</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if s.user_id == u.id }}>{{ u.name }}（{{ u.role_label }}）</option>{% endfor %}</select>
+    <button class="btn sub sm" name="action" value="update">更新</button>
+    <button class="btn sub sm" name="action" value="delete" data-confirm="この段階を削除しますか？">削除</button>
+  </form>
+  {% endfor %}
+</div>
+{% endfor %}
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="add">
+  <h2>段階を追加</h2>
+  <div class="row">
+    <div class="field"><label>フロー名（新しい名前で新規フロー）</label><input type="text" name="route" value="standard" list="rl"><datalist id="rl">{% for r in by_route %}<option value="{{ r }}">{% endfor %}</datalist></div>
+    <div class="field"><label>段階名</label><input type="text" name="name" placeholder="開示審査委員会 決裁"></div>
+    <div class="field"><label>役割</label><select name="role">{% for k, v in ROLES.items() if k in ('approver','admin','clerk') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>個人指定</label><select name="user"><option value="">（役割の誰でも）</option>{% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></div>
+  </div>
+  <button class="btn">追加</button>
+</form>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}ログイン{% endblock %}
+{% block body %}
+<div class="login-wrap"><div class="login">
+  <div class="head">
+    <div class="logo">開</div>
+    <h1 style="margin:.6rem 0 0">{{ config.APP_NAME }}</h1>
+    <div class="muted small">{{ config.APP_NAME_JA }}<br>{{ hospital_name }}</div>
+  </div>
+  <div class="card">
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <form method="post" action="/login" autocomplete="off">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field"><label>ログインID</label><input type="text" name="login_id" required autofocus autocapitalize="off"></div>
+      <div class="field"><label>パスワード</label><input type="password" name="password" required></div>
+      <button class="btn" style="width:100%">ログイン</button>
+    </form>
+  </div>
+  {% if demo_users %}
+  <div class="card small">
+    <b>デモ用アカウント</b>（パスワードはすべて <code>{{ demo_pw }}</code>）
+    <table class="list" style="margin-top:.4rem">
+    {% for lid, name, title, dept, role in demo_users %}
+      <tr><td><code>{{ lid }}</code></td><td>{{ name }}</td><td class="muted">{{ ROLES[role] }}</td></tr>
+    {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+  <p class="muted small center">院内ネットワーク専用。共用端末では必ずログアウトしてください。</p>
+</div></div>
+{% endblock %}

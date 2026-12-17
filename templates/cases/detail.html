@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ c.receipt_no }}{% endblock %}
+{% set editable = user.can('case.edit') and c.status not in ('closed','withdrawn') %}
+{% set flow = ['received','reviewing','approving','decided','delivered','closed'] %}
+{% set idx = flow.index(c.status) if c.status in flow else (0 if c.status == 'pending_docs' else -1) %}
+{% block body %}
+<div class="card">
+  <div class="casehead">
+    <span class="no">{{ c.receipt_no }}</span>
+    {{ m.status(c) }} {{ m.cat(cat) }}
+    <span>{{ c.request_type.name }}</span>
+    <span class="muted small">受付 {{ c.received_at }}（{{ c.received_via }}）／経過 {{ elapsed }}日</span>
+    <div class="btns" style="margin-left:auto">
+      {% if editable %}<a class="btn sub sm" href="/cases/{{ c.id }}/edit">案件情報を編集</a>{% endif %}
+      {% if user.can('doc.print') %}<a class="btn sub sm" href="/cases/{{ c.id }}/doc/receipt_slip" target="_blank">受付票</a>{% endif %}
+    </div>
+  </div>
+  {% if c.status != 'withdrawn' %}
+  <ol class="steps">
+    {% for st in flow %}
+      <li class="{{ 'done' if loop.index0 < idx }} {{ 'now' if loop.index0 == idx }}">{{ STATUS[st] }}{% if st == 'received' and c.status == 'pending_docs' %}<br><span class="badge st-pending_docs">補正待ち</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</div>
+
+<nav class="jump noprint">
+  <a href="#summary">概要</a><a href="#identity">確認書類{% if missing_ids %} <span class="badge b-bad">{{ missing_ids|length }}</span>{% endif %}</a>
+  <a href="#due">期限</a><a href="#review">審査・決定</a><a href="#fee">手数料</a><a href="#deliver">交付</a>
+  <a href="#files">資料 {{ atts|length }}</a><a href="#docs">帳票</a><a href="#history">経過記録</a>
+</nav>
+
+<div class="grid side">
+<div>
+
+<!-- 概要 -->
+<div class="card" id="summary">
+  <h2>概要</h2>
+  <div class="grid g2">
+    <table class="kv">
+      <tr><th>患者</th><td><b>{{ c.patient_name }}</b>（{{ c.patient_kana }}）{% if c.patient_deceased %} <span class="badge">死亡</span>{% endif %}</td></tr>
+      <tr><th>患者ID</th><td>{{ c.patient_id }}</td></tr>
+      <tr><th>生年月日</th><td>{{ c.patient_birth or '' }}</td></tr>
+      <tr><th>主治医</th><td>{{ c.doctor.name if c.doctor else '-' }}</td></tr>
+      <tr><th>担当者</th><td>{{ c.assigned_to.name if c.assigned_to else '-' }}</td></tr>
+    </table>
+    <table class="kv">
+      <tr><th>請求者区分</th><td>{{ c.requester_category.name }}</td></tr>
+      <tr><th>請求者</th><td>{% if c.requester_org %}{{ c.requester_org }}<br>{% endif %}{{ c.requester_name }}{% if c.requester_relation %}（{{ c.requester_relation }}）{% endif %}</td></tr>
+      <tr><th>連絡先</th><td class="small">〒{{ c.requester_zip }} {{ c.requester_address }}<br>{{ c.requester_phone }} {{ c.requester_email }}</td></tr>
+      {% if c.purpose %}<tr><th>目的</th><td>{{ c.purpose }}</td></tr>{% endif %}
+    </table>
+  </div>
+  {% if cat == 'external' %}
+  <h3>外部照会</h3>
+  <table class="kv">
+    <tr><th>根拠</th><td>{{ c.request_type.legal_basis }}</td></tr>
+    <tr><th>照会文書</th><td>{{ c.ext_doc_no }} {% if c.ext_doc_date %}（{{ c.ext_doc_date }}付）{% endif %}</td></tr>
+    <tr><th>先方回答期限</th><td>{{ c.ext_due_date or '-' }}</td></tr>
+    <tr><th>本人同意</th><td>{{ c.patient_consent or ('要確認' if c.request_type.needs_patient_consent else '-') }}</td></tr>
+  </table>
+  {% endif %}
+  <h3>開示を求める範囲</h3>
+  <table class="kv">
+    <tr><th>期間</th><td>{{ c.scope_from or '' }} 〜 {{ c.scope_to or '' }}</td></tr>
+    <tr><th>診療科</th><td>{% for d in (c.scope_departments or '').split(',') if d %}{{ dept_names.get(d, d) }}{{ '、' if not loop.last }}{% else %}指定なし{% endfor %}</td></tr>
+    <tr><th>記録の種類</th><td>{% for r in (c.scope_records or '').split(',') if r %}{{ rec_names.get(r, r) }}{{ '、' if not loop.last }}{% else %}指定なし{% endfor %}</td></tr>
+    {% if c.scope_note %}<tr><th>補足</th><td>{{ c.scope_note }}</td></tr>{% endif %}
+    <tr><th>交付方法（希望）</th><td>{{ c.delivery_method.name if c.delivery_method else '-' }}</td></tr>
+  </table>
+  {% if c.notes %}<div class="note">{{ c.notes }}</div>{% endif %}
+</div>
+
+<!-- 確認書類 -->
+<div class="card" id="identity">
+  <h2>本人確認・資格確認書類 {% if missing_ids %}<span class="badge b-bad">未確認・不備 {{ missing_ids|length }}</span>{% else %}<span class="badge b-ok">確認済</span>{% endif %}</h2>
+  <form method="post" action="/cases/{{ c.id }}/identity">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="tablewrap"><table class="list stack">
+    <thead><tr><th>書類</th><th>確認結果</th><th>確認方法</th><th>書類の種類・記号等</th><th>メモ</th><th>確認者</th></tr></thead>
+    {% for ic in c.identity_checks %}
+    <tr>
+      <td data-l="書類"><b>{{ ic.doc_type.name }}</b><br><span class="small muted">{{ ic.doc_type.note }}</span></td>
+      <td data-l="結果">{% if editable %}<select name="st_{{ ic.id }}">{% for k, v in ID_STATUS.items() %}<option value="{{ k }}" {{ 'selected' if ic.status == k }}>{{ v }}</option>{% endfor %}</select>
+        {% else %}<span class="badge {{ 'b-ok' if ic.status == 'ok' else ('b-bad' if ic.status == 'ng' else '') }}">{{ ID_STATUS[ic.status] }}</span>{% endif %}</td>
+      <td data-l="方法">{% if editable %}<select name="method_{{ ic.id }}"><option value=""></option>{% for v in ['原本確認','原本受領','写し受領','院内記録で確認','電話で照会元を確認'] %}<option {{ 'selected' if ic.method == v }}>{{ v }}</option>{% endfor %}</select>{% else %}{{ ic.method }}{% endif %}</td>
+      <td data-l="種類等">{% if editable %}<input type="text" name="detail_{{ ic.id }}" value="{{ ic.doc_detail }}" placeholder="運転免許証 など（番号は控えない）">{% else %}{{ ic.doc_detail }}{% endif %}</td>
+      <td data-l="メモ">{% if editable %}<input type="text" name="note_{{ ic.id }}" value="{{ ic.note }}">{% else %}{{ ic.note }}{% endif %}</td>
+      <td data-l="確認者" class="small">{{ ic.checked_by.name if ic.checked_by else '' }}<br>{{ ic.checked_at|dt }}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="muted">確認書類の指定がありません</td></tr>{% endfor %}
+  </table></div>
+  {% if editable %}
+  <div class="btns" style="margin-top:.6rem">
+    <button class="btn">確認結果を保存</button>
+    <select name="add_doc" style="width:auto"><option value="">書類を追加…</option>{% for d in id_doc_types %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select>
+    <span class="small muted">書類の画像は下の「資料」に「本人確認・資格書類」として添付できます</span>
+  </div>
+  {% endif %}
+  </form>
+  {% if editable %}
+  <div class="btns" style="margin-top:.8rem">
+    {% if c.status in ('received','reviewing') %}
+    <form method="post" action="/cases/{{ c.id }}/status" class="btns"><input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="pending_docs"><input type="text" name="note" placeholder="不備の内容・依頼方法" style="width:18rem">
+      <button class="btn warn sm">補正待ちにする</button></form>
+    {% elif c.status == 'pending_docs' %}
+    <form method="post" action="/cases/{{ c.id }}/status" class="btns"><input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="resume"><input type="text" name="note" placeholder="補正の内容" style="width:18rem">
+      <button class="btn sm">補正完了・再開</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- 審査 -->
+<div class="card" id="review">
+  <h2>審査・決定</h2>
+  <h3>主治医への意見照会</h3>
+  {% for o in c.opinions %}
+    <div class="approval">
+      <div style="flex:1">
+        <b>{{ o.doctor.name }}</b> 医師 <span class="small muted">照会 {{ o.requested_at|dt }}（{{ o.requested_by.name if o.requested_by else '' }}）回答期限 {{ o.reply_due or '-' }}</span>
+        {% if o.question %}<div class="small">照会：{{ o.question }}</div>{% endif %}
+        {% if o.answered_at %}
+          <div><span class="badge {{ 'b-ok' if o.opinion == 'ok' else ('b-bad' if o.opinion == 'ng' else 'b-warn') }}">{{ OPINION.get(o.opinion, o.opinion) }}</span> <span class="small muted">{{ o.answered_at|dt }}</span></div>
+          {% if o.comment %}<div class="small">理由・コメント：{{ o.comment }}</div>{% endif %}
+          {% if o.excluded_parts %}<div class="small">開示を控えるべき箇所：{{ o.excluded_parts }}</div>{% endif %}
+        {% else %}<span class="badge b-warn">回答待ち</span>{% endif %}
+      </div>
+      <div class="btns">
+        {% if user.can('doc.print') %}<a class="btn sub sm" target="_blank" href="/cases/{{ c.id }}/doc/opinion_request">照会票</a>{% endif %}
+        {% if (not o.answered_at) and (user.id == o.doctor_id or user.can('opinion.request')) %}<a class="btn sm" href="/opinions/{{ o.id }}">{{ '回答する' if user.id == o.doctor_id else '紙の回答を代行入力' }}</a>{% endif %}
+      </div>
+    </div>
+  {% else %}<p class="muted small">まだ照会していません</p>{% endfor %}
+  {% if editable and user.can('opinion.request') and c.status in ('received','reviewing','pending_docs') %}
+  <details style="margin-top:.5rem"><summary>主治医に意見照会する</summary>
+    <form method="post" action="/cases/{{ c.id }}/opinion" class="row" style="margin-top:.5rem">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="field"><label>医師</label><select name="doctor" required>{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if c.doctor_id == d.id }}>{{ d.name }}（{{ d.dept }}）</option>{% endfor %}</select></div>
+      <div class="field"><label>回答期限</label><input type="date" name="reply_due"></div>
+      <div class="field" style="grid-column:1/-1"><label>照会事項</label><input type="text" name="question" value="開示の可否、および開示を控えるべき箇所の有無についてご意見をお願いします"></div>
+      <div><button class="btn sm">照会を登録</button></div>
+    </form>
+  </details>
+  {% endif %}
+
+  <h3>決定{{ '' if c.decision else '案' }}</h3>
+  {% if c.decision %}
+    <p><span class="badge b-info" style="font-size:.95rem">{{ c.decision.name }}</span> 決定日 {{ c.decided_at }}</p>
+  {% endif %}
+  {% set can_propose = user.can('review.submit') and c.status in ('received','reviewing','pending_docs') %}
+  <form method="post" action="/cases/{{ c.id }}/proposal">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="row">
+      <div class="field"><label>決定区分</label>
+        <select name="proposed_decision" {{ 'disabled' if not can_propose }}><option value="">-</option>
+        {% for d in decisions %}<option value="{{ d.id }}" {{ 'selected' if c.proposed_decision_id == d.id }}>{{ d.name }}{{ '（理由必須）' if d.requires_reason }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field"><label>理由（不開示・一部開示・拒否などの根拠）</label>
+      <div class="checks">{% for r in reasons %}<label title="{{ r.basis }}"><input type="checkbox" name="reasons" value="{{ r.code }}" {{ 'checked' if r.code in reason_codes }} {{ 'disabled' if not can_propose }}> {{ r.name }}</label>{% endfor %}</div>
+      <div class="hint">理由マスタの根拠欄は「管理 → マスタ → 不開示等の理由」で確認・変更できます</div></div>
+    <div class="field"><label>判断の根拠・開示しない部分・回答内容（通知書に記載されます）</label>
+      <textarea name="decision_note" rows="3" {{ 'readonly' if not can_propose }}>{{ c.decision_note }}</textarea></div>
+    {% if can_propose %}
+    <div class="btns">
+      <button class="btn sub" name="submit" value="0">決定案を保存</button>
+      <button class="btn" name="submit" value="1" data-confirm="この決定案で承認申請します。よろしいですか？">保存して承認申請</button>
+      <span class="small muted">承認フロー：{{ c.request_type.approval_route }}</span>
+    </div>
+    {% endif %}
+  </form>
+
+  <h3>承認</h3>
+  {% for a in approvals %}
+    <div class="approval">
+      <span class="badge">第{{ a.round }}回</span>
+      <div style="flex:1"><b>{{ a.step_no }}. {{ a.step_name }}</b> <span class="small muted">{{ a.user_required.name if a.user_required else ROLES.get(a.role, a.role) }}</span>
+        {% if a.comment %}<div class="small">{{ a.comment }}</div>{% endif %}</div>
+      <div class="right small">
+        {% if a.result == 'approved' %}<span class="badge b-ok">承認</span>{% elif a.result == 'returned' %}<span class="badge b-bad">差戻し</span>{% elif a.result == 'cancelled' %}<span class="badge">取消</span>{% else %}<span class="badge b-warn">待ち</span>{% endif %}
+        <br>{{ a.acted_by.name if a.acted_by else '' }} {{ a.acted_at|dt }}
+      </div>
+    </div>
+  {% else %}<p class="muted small">承認申請はまだありません</p>{% endfor %}
+  {% if step and can_act %}
+  <form method="post" action="/cases/{{ c.id }}/approve" class="card" style="background:#fffaf2;margin-top:.6rem">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <b>{{ step.step_name }}</b> の判断をしてください（決定案：{{ c.proposed_decision.name if c.proposed_decision else '-' }}）
+    <div class="field" style="margin-top:.4rem"><label>コメント（差戻し時は必須）</label><input type="text" name="comment"></div>
+    <div class="btns"><button class="btn" name="result" value="approved">承認する</button>
+      <button class="btn danger" name="result" value="returned" data-confirm="差し戻しますか？">差し戻す</button></div>
+  </form>
+  {% elif step %}
+  <p class="small muted">現在「{{ step.step_name }}」の承認待ちです</p>
+  {% endif %}
+</div>
+
+<!-- 手数料 -->
+<div class="card" id="fee">
+  <h2>手数料 {% if user.can('fee.edit') and c.status not in ('closed','withdrawn') %}<span class="tools"><a class="btn sm" href="/cases/{{ c.id }}/fee">計算・請求・入金</a></span>{% endif %}</h2>
+  {% if not c.request_type.fee_applicable %}<p class="small muted">この種別は既定で手数料対象外です（必要に応じて計算できます）</p>{% endif %}
+  {% set lines = c.fee_lines|list %}
+  {% if lines %}
+  <div class="tablewrap"><table class="list">
+    <tr><th>項目</th><th class="num">単価</th><th class="num">数量</th><th class="num">金額</th></tr>
+    {% for l in lines %}<tr><td>{{ l.name }}</td><td class="num">{{ l.unit_price|yen }}</td><td class="num">{{ l.qty }}{{ l.unit }}</td><td class="num">{{ l.amount|yen }}</td></tr>{% endfor %}
+    <tr><th colspan="3">合計{% if c.fee_exempt %}（減免：{{ c.fee_exempt_reason }}）{% endif %}</th><td class="num"><b>{{ c.fee_total|yen }}円</b></td></tr>
+  </table></div>
+  <table class="kv" style="margin-top:.5rem">
+    <tr><th>料金表</th><td>{{ c.fee_schedule.name if c.fee_schedule else '' }}</td></tr>
+    <tr><th>請求書</th><td>{{ c.invoice_no }} {{ c.invoiced_at or '' }}</td></tr>
+    <tr><th>入金</th><td>{% if c.paid_at %}<span class="badge b-ok">入金済</span> {{ c.paid_at }} {{ c.paid_amount|yen }}円（{{ c.pay_method }}）領収書 {{ c.receipt_doc_no }}{% elif c.fee_total %}<span class="badge b-warn">未入金</span>{% else %}-{% endif %}</td></tr>
+  </table>
+  {% else %}<p class="muted small">未計算</p>{% endif %}
+</div>
+
+<!-- 交付 -->
+<div class="card" id="deliver">
+  <h2>交付 {% if user.can('delivery.edit') and c.status in ('decided','delivered') %}<span class="tools"><a class="btn sm" href="/cases/{{ c.id }}/deliver">交付を記録</a></span>{% endif %}</h2>
+  <h3>交付前ダブルチェック {% if dbl_required %}<span class="badge b-info">必須</span>{% endif %}</h3>
+  {% for ch in checks %}
+    <div class="approval"><span class="badge {{ 'b-ok' if ch.all_ok else 'b-warn' }}">{{ '全項目OK' if ch.all_ok else '未確認あり' }}</span>
+      <div style="flex:1" class="small">{{ ch.checked_by.name }} {{ ch.checked_at|dt }} {{ ch.note }}</div></div>
+  {% endfor %}
+  {% if user.can('delivery.edit') and c.status in ('decided','delivered') %}
+  <details {{ 'open' if not checks and c.status == 'decided' }}><summary>チェックを記録する（資料を準備した人とは別の職員が行う）</summary>
+    <form method="post" action="/cases/{{ c.id }}/check" style="margin-top:.5rem">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      {% for k, label in check_items %}<div><label class="inline"><input type="checkbox" name="chk_{{ k }}" value="1"> {{ label }}</label></div>{% endfor %}
+      <div class="field" style="margin-top:.4rem"><input type="text" name="note" placeholder="メモ"></div>
+      <button class="btn sm">チェック結果を記録</button>
+    </form>
+  </details>
+  {% endif %}
+  <h3>交付記録</h3>
+  {% for d in c.deliveries %}
+    <div class="card" style="background:#fafbf9">
+      <table class="kv">
+        <tr><th>交付日時</th><td>{{ d.delivered_at|dt }}（{{ d.delivered_by.name if d.delivered_by else '' }}）</td></tr>
+        <tr><th>方法</th><td>{{ d.method.name if d.method else '' }}{% if d.tracking_no %}　追跡番号 {{ d.tracking_no }}{% endif %}</td></tr>
+        <tr><th>受取人</th><td>{{ d.recipient_name }}（{{ d.recipient_relation }}）／確認：{{ d.recipient_verified }}</td></tr>
+        <tr><th>内訳</th><td>{{ d.items_text }}{% if d.page_count %}（{{ d.page_count }}枚）{% endif %}</td></tr>
+        {% if d.password_channel %}<tr><th>パスワード伝達</th><td>{{ d.password_channel }}</td></tr>{% endif %}
+        {% for it in d.items %}<tr><th>電子ファイル</th><td>{{ it.file_name }} ({{ it.size|filesize }})<div class="hash">SHA-256 {{ it.sha256 }}</div></td></tr>{% endfor %}
+        {% if d.note %}<tr><th>備考</th><td>{{ d.note }}</td></tr>{% endif %}
+      </table>
+    </div>
+  {% else %}<p class="muted small">交付記録はありません</p>{% endfor %}
+</div>
+
+<!-- 資料 -->
+<div class="card" id="files">
+  <h2>資料（添付・開示資料）
+    <span class="tools">{% if atts and user.can('file.download') %}<form method="post" action="/cases/{{ c.id }}/verify-all" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sub sm">全ファイルのハッシュ検証</button></form>{% endif %}</span></h2>
+  {% for a in atts %}
+  <div class="approval">
+    <div style="flex:1">
+      <span class="badge">{{ a.kind_label }}</span>
+      {% if a.disposed_at %}<s>{{ a.original_name }}</s> <span class="badge b-bad">廃棄済 {{ a.disposed_at|dt('%Y-%m-%d') }}</span> <span class="small muted">{{ a.dispose_reason }}</span>
+      {% elif user.can('file.download') or user.can('case.view_own') %}<a href="/files/{{ a.id }}?inline=1" target="_blank">{{ a.original_name }}</a>{% else %}{{ a.original_name }}{% endif %}
+      {% if a.encrypted %}<span class="badge b-info">パスワード付</span>{% endif %}
+      <span class="small muted">{{ a.size|filesize }}{% if a.page_count %}・{{ a.page_count }}頁{% endif %}・{{ a.uploaded_at|dt }} {{ a.uploaded_by.name if a.uploaded_by else '' }}{% if a.source == 'import' %}・取込{% endif %}</span>
+      {% if a.description %}<div class="small">{{ a.description }}</div>{% endif %}
+      <div class="hash">SHA-256 {{ a.sha256 }}
+        {% if a.last_verify_ok == True %}<span class="badge b-ok">検証OK {{ a.last_verified_at|dt('%m/%d %H:%M') }}</span>{% elif a.last_verify_ok == False %}<span class="badge b-bad">不一致！</span>{% endif %}
+      </div>
+      <div class="small muted">保管期限 {{ a.retention_until or '無期限' }}{% if a.retention_until and a.retention_until < today() and not a.disposed_at %} <span class="badge b-warn">期限切れ</span>{% endif %}</div>
+    </div>
+    {% if not a.disposed_at and (user.can('file.download') or user.can('case.view_own')) %}
+    <div class="btns" style="flex-direction:column;align-items:stretch">
+      <a class="btn sub sm" href="/files/{{ a.id }}">ダウンロード</a>
+      {% if user.can('file.download') %}<form method="post" action="/files/{{ a.id }}/verify"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn sub sm" style="width:100%">ハッシュ検証</button></form>{% endif %}
+      {% if user.can('file.upload') and a.original_name.lower().endswith('.pdf') and not a.encrypted %}
+      <details><summary class="small">パスワード付PDF化</summary>
+        <form method="post" action="/files/{{ a.id }}/encrypt"><input type="hidden" name="_csrf" value="{{ csrf }}">
+          <input type="text" name="password" placeholder="空欄で自動生成" autocomplete="off"><button class="btn sm" style="margin-top:.2rem">作成</button></form></details>
+      {% endif %}
+      {% if user.can('retention.dispose') %}
+      <details><summary class="small">保管期限・廃棄</summary>
+        <form method="post" action="/files/{{ a.id }}/retention"><input type="hidden" name="_csrf" value="{{ csrf }}">
+          <input type="date" name="retention_until" value="{{ a.retention_until or '' }}"><input type="text" name="reason" placeholder="変更理由"><button class="btn sub sm">期限変更</button></form>
+        <form method="post" action="/files/{{ a.id }}/dispose" data-confirm="ファイルを削除（廃棄）します。元に戻せません。よろしいですか？"><input type="hidden" name="_csrf" value="{{ csrf }}">
+          <input type="text" name="reason" placeholder="廃棄理由" required><button class="btn danger sm">廃棄</button></form>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}<p class="muted small">資料はありません</p>{% endfor %}
+  {% if user.can('file.upload') and c.status != 'withdrawn' %}
+  <form method="post" action="/cases/{{ c.id }}/files" enctype="multipart/form-data" class="row" style="margin-top:.8rem;align-items:end">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="field"><label>種類</label><select name="kind">{% for k, v in FILE_KIND.items() %}<option value="{{ k }}" {{ 'selected' if k == 'source' }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>ファイル（複数可）</label><input type="file" name="file" multiple required></div>
+    <div class="field"><label>説明</label><input type="text" name="description"></div>
+    <div class="field"><button class="btn">登録（SHA-256を記録）</button></div>
+  </form>
+  <p class="small muted">電子カルテの開示用PDFは、取込フォルダにファイル名へ受付番号を含めて出力すると自動でひもづけられます（<a href="/import">取込フォルダ</a>）。</p>
+  {% endif %}
+</div>
+
+</div><!-- /main column -->
+
+<div>
+<!-- 期限 -->
+<div class="card" id="due">
+  <h2>期限</h2>
+  <table class="kv">
+    <tr><th>院内期限</th><td>{{ m.due(c) if c.due_date else '-' }}<br><span class="small muted">{{ c.due_date or '' }}{% if c.deadline_rule %}（{{ c.deadline_rule.days }}{{ '営業日' if c.deadline_rule.day_basis == 'business' else '日' }}ルール）{% endif %}</span></td></tr>
+    {% if c.ext_due_date %}<tr><th>先方回答期限</th><td>{{ c.ext_due_date }}</td></tr>{% endif %}
+  </table>
+  {% if c.due_note %}<div class="note small" style="white-space:pre-wrap">{{ c.due_note }}</div>{% endif %}
+  {% if editable %}
+  <details><summary>院内期限を延長・変更</summary>
+    <form method="post" action="/cases/{{ c.id }}/due" style="margin-top:.4rem"><input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="field"><input type="date" name="due_date" value="{{ c.due_date or '' }}" required></div>
+      <div class="field"><input type="text" name="reason" placeholder="理由（請求者へ通知済み 等）" required></div>
+      <button class="btn sub sm">変更（履歴を記録）</button></form>
+  </details>
+  {% endif %}
+</div>
+
+<!-- 帳票 -->
+<div class="card" id="docs">
+  <h2>帳票</h2>
+  {% set rec = c.decision.notice_template if c.decision else (c.proposed_decision.notice_template if c.proposed_decision else '') %}
+  {% if user.can('doc.print') %}
+  <div class="btns" style="flex-direction:column;align-items:stretch">
+  {% for k, label in DOC_KINDS.items() %}
+    {% if tmpls[k] %}<a class="btn {{ '' if k == rec else 'sub' }} sm" target="_blank" href="/cases/{{ c.id }}/doc/{{ k }}">{{ label }}{% if k == rec %} ★{% endif %} <span class="small">v{{ tmpls[k].version }}</span></a>{% endif %}
+  {% endfor %}
+  </div>
+  <p class="small muted">★＝決定区分に対応する通知書。ブラウザの印刷から PDF 保存できます。様式は「管理 → 帳票様式」で編集（版管理）。</p>
+  {% endif %}
+</div>
+
+<!-- 状態 -->
+{% if user.can('case.edit') %}
+<div class="card">
+  <h2>状態の変更</h2>
+  {% if c.status in ('delivered','decided') %}
+  <form method="post" action="/cases/{{ c.id }}/status"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="close">
+    <div class="field"><input type="text" name="note" placeholder="メモ"></div><button class="btn sm" data-confirm="完了にします。よろしいですか？">完了にする</button></form>
+  {% endif %}
+  {% if c.status in ('received','pending_docs','reviewing','approving','decided') %}
+  <form method="post" action="/cases/{{ c.id }}/status" style="margin-top:.6rem"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="withdraw">
+    <div class="field"><input type="text" name="note" placeholder="取下げの理由・申出の方法（必須）" required></div><button class="btn warn sm" data-confirm="取下げとして記録します。よろしいですか？">取下げとして記録</button></form>
+  {% endif %}
+  {% if c.status in ('closed','withdrawn') and user.can('*') %}
+  <form method="post" action="/cases/{{ c.id }}/status"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reopen">
+    <div class="field"><input type="text" name="note" placeholder="再開理由（必須）" required></div><button class="btn warn sm">再開（管理者）</button></form>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- 経過 -->
+<div class="card" id="history">
+  <h2>経過記録 <span class="tools">{% if user.can('*') %}<a href="/admin/audit?receipt={{ c.receipt_no }}">閲覧・操作ログ</a>{% endif %}</span></h2>
+  <ul class="timeline">
+  {% for e in events %}
+    <li><div class="at">{{ e.at|dt }} {{ e.user.name if e.user else 'システム' }}</div><b>{{ e.action }}</b> {{ e.detail }}</li>
+  {% endfor %}
+  </ul>
+</div>
+</div>
+</div>
+{% endblock %}
