@@ -4,4 +4,4 @@ jinja2>=3.1
 markupsafe>=2.1
 pypdf>=4.0
 cryptography>=41   # パスワード付PDF（AES-256）に使用
-waitress>=3.0      # 推奨。無い場合は標準ライブラリのサーバで起動
+waitress>=3.0.2      # 推奨。無い場合は標準ライブラリのサーバで起動
